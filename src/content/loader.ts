@@ -71,11 +71,16 @@ export async function loadBundledDecks(): Promise<{
   return { decks, errors };
 }
 
+/**
+ * Structural type shared by zod 3 (`ZodIssue`) and zod 4 (`$ZodIssue`).
+ * Issue #288: v4 widens `path` to `PropertyKey[]`, so symbols are formatted
+ * with `String()` instead of relying on `Array.join`.
+ */
 function formatZodIssue(issue: {
   message: string;
-  path: (string | number)[];
+  path: readonly PropertyKey[];
 }): string {
-  const path = issue.path.length > 0 ? issue.path.join(".") : "<root>";
+  const path = issue.path.length > 0 ? issue.path.map(String).join(".") : "<root>";
   return `${path}: ${issue.message}`;
 }
 
