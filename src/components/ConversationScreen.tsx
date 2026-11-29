@@ -75,6 +75,8 @@ interface Props {
 interface WordLookupState {
   msgId: string;
   word: string;
+  /** Issue #323: タップした語の元表記（大小文字を保持）。表示にだけ使う */
+  display: string;
   sentence: string;
   status: "loading" | "ready" | "error";
   meaning: WordMeaning | null;
@@ -248,9 +250,31 @@ export default function ConversationScreen({
   }, [storage]);
 
   // Scroll to bottom on new messages
+  // Issue #325: 初回マウント／会話復元の直後は smooth だと、復元バナーや設定読み込みの
+  // 再レイアウトでスクロールが中断され、先頭のまま止まる。初回だけは即時（auto）で
+  // 最下部へ寄せ、レイアウト確定後にもう一度合わせる。以降の新規発言は smooth のまま。
+  const didInitialScrollRef = useRef(false);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, streamingContent]);
+    if (messages.length === 0 && !streamingContent) return;
+    const initial = !didInitialScrollRef.current;
+    const scroll = () => {
+      messagesEndRef.current?.scrollIntoView({
+        behavior: initial ? "auto" : "smooth",
+        block: "end",
+      });
+    };
+    scroll();
+    if (!initial) return;
+    didInitialScrollRef.current = true;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(scroll);
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [messages, streamingContent, restoreNotice]);
 
   // Issue #301: 抽出パネル／エラーカードが出たら、その先頭が見える位置まで寄せる。
   // 以前はパネル先頭が可視 0px（390×844 で top=674、領域の下端 657）で、
@@ -731,7 +755,7 @@ export default function ConversationScreen({
   };
 
   const handleLookupWord = useCallback(
-    (msg: ChatMessage, word: string) => {
+    (msg: ChatMessage, word: string, display: string = word) => {
       // 同じ語をもう一度押したら閉じる（開閉トグル）
       if (wordLookup?.msgId === msg.id && wordLookup.word === word) {
         closeWordLookup();
@@ -743,6 +767,7 @@ export default function ConversationScreen({
       const base = {
         msgId: msg.id,
         word,
+        display,
         sentence: msg.content,
         errorDetails: null,
         addState: "idle" as WordAddState,
@@ -944,7 +969,7 @@ export default function ConversationScreen({
           data-testid={`lookup-word-${word}`}
           aria-label={`「${token.text}」の意味を調べる`}
           aria-expanded={active}
-          onClick={() => handleLookupWord(msg, word)}
+          onClick={() => handleLookupWord(msg, word, token.text)}
         >
           {token.text}
         </button>
@@ -1186,7 +1211,7 @@ export default function ConversationScreen({
               )}
               {wordLookup?.msgId === msg.id && (
                 <WordPopover
-                  term={wordLookup.word}
+                  term={wordLookup.display || wordLookup.word}
                   status={wordLookup.status}
                   meaning={wordLookup.meaning}
                   error={wordLookup.error}
