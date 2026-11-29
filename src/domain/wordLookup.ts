@@ -127,6 +127,25 @@ export function lookupWordKey(text: string): string | null {
   return key;
 }
 
+/**
+ * 発音記号を「1組のスラッシュで囲む」形に整える（Issue #323）。
+ * LLM は `/ˈsæmpl/` や `[ˈsæmpl]` で返すので、外側の `/` `[` `]` `|` を剥がしてから
+ * 1組だけ付ける。中身が空なら空文字（呼び出し側は描画しない）。
+ */
+export function formatReading(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const chars = raw.trim().split("");
+  while (chars.length > 0 && READING_WRAPPERS.has(chars[0])) chars.shift();
+  while (chars.length > 0 && READING_WRAPPERS.has(chars[chars.length - 1])) {
+    chars.pop();
+  }
+  const core = chars.join("").trim();
+  return core ? `/${core}/` : "";
+}
+
+/** 発音記号の外側に付きがちな飾り（スラッシュ・角括弧・縦棒） */
+const READING_WRAPPERS = new Set(["/", "[", "]", "|"]);
+
 /** 下線を付ける「難しそうな語」か */
 export function isHardWord(text: string): boolean {
   return text.replace(/[^A-Za-z]/g, "").length >= HARD_WORD_MIN_LENGTH;

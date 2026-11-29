@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { WordMeaning } from "../domain/wordLookup";
+import { formatReading } from "../domain/wordLookup";
 import { partOfSpeechLabel } from "../domain/partOfSpeech";
 import styles from "./WordPopover.module.css";
 
@@ -61,19 +62,27 @@ export default function WordPopover({
   const posLabel = meaning?.partOfSpeech
     ? partOfSpeechLabel(meaning.partOfSpeech)
     : "";
+  // Issue #323: 発音記号のスラッシュを1組に揃える（LLM/サンプルとも /…/ 形式で入る）
+  const reading = formatReading(meaning?.reading);
+
+  // Issue #323: 見出し語は「タップした語の元表記」を優先する（照合キーは小文字でも、
+  // 固有名詞 Elden / Kyoto の見出しを小文字にしない）。
+  const heading = meaning?.term
+    ? meaning.term.trim().toLowerCase() === term.trim().toLowerCase()
+      ? term
+      : meaning.term
+    : term;
 
   return (
     <div
       className={styles.popover}
       role="dialog"
-      aria-label={`「${term}」の意味`}
+      aria-label={`「${heading}」の意味`}
       data-testid="word-popover"
     >
       <div className={styles.head}>
-        <span className={styles.term}>{meaning?.term || term}</span>
-        {meaning?.reading && (
-          <span className={styles.reading}>/{meaning.reading}/</span>
-        )}
+        <span className={styles.term}>{heading}</span>
+        {reading && <span className={styles.reading}>{reading}</span>}
         {posLabel && <span className={styles.pos}>{posLabel}</span>}
         {canSpeak && (
           <button

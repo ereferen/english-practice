@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatReading,
   isHardWord,
   lookupWordKey,
   tokenizeForLookup,
@@ -64,6 +65,23 @@ describe("lookupWordKey", () => {
     expect(lookupWordKey("42")).toBeNull();
     expect(lookupWordKey("a")).toBeNull();
     expect(lookupWordKey("co")).toBe("co");
+  });
+});
+
+describe("formatReading (#323)", () => {
+  it("スラッシュや角括弧が二重でも1組に揃える", () => {
+    expect(formatReading("/ˈsæmpl/")).toBe("/ˈsæmpl/");
+    expect(formatReading("//ˈsæmpl//")).toBe("/ˈsæmpl/");
+    expect(formatReading("[ˈsæmpl]")).toBe("/ˈsæmpl/");
+    expect(formatReading(" ˈsæmpl ")).toBe("/ˈsæmpl/");
+  });
+
+  it("空・未設定なら空文字（描画しない）", () => {
+    expect(formatReading("")).toBe("");
+    expect(formatReading("//")).toBe("");
+    expect(formatReading("   ")).toBe("");
+    expect(formatReading(null)).toBe("");
+    expect(formatReading(undefined)).toBe("");
   });
 });
 

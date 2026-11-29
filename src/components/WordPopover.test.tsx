@@ -45,3 +45,20 @@ describe("WordPopover (#290)", () => {
     expect(screen.queryByTestId("word-popover-tapped")).toBeNull();
   });
 });
+
+describe("WordPopover (#323)", () => {
+  it("発音記号のスラッシュが二重でも1組で描画する", () => {
+    renderPopover("sample", { ...meaning("sample"), reading: "//ˈsæmpl//" });
+    expect(screen.getByText("/ˈsæmpl/")).toBeInTheDocument();
+  });
+
+  it("発音記号が空なら括弧を描画しない", () => {
+    renderPopover("sample", { ...meaning("sample"), reading: "//" });
+    expect(screen.queryByText("//")).toBeNull();
+  });
+
+  it("固有名詞の見出し語はタップした表記（大文字を保つ）で出す", () => {
+    renderPopover("Elden", meaning("elden"));
+    expect(screen.getByTestId("word-popover")).toHaveTextContent("Elden");
+  });
+});
