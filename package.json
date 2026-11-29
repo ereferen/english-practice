@@ -31,7 +31,7 @@
     "@types/react-dom": "^19.2.7",
     "@typescript-eslint/eslint-plugin": "^8.69.0",
     "@typescript-eslint/parser": "^8.69.0",
-    "@vitejs/plugin-react-swc": "^3.11.0",
+    "@vitejs/plugin-react-swc": "^4.3.3",
     "eslint": "^9.39.5",
     "fake-indexeddb": "^6.2.5",
     "globals": "^17.12.0",
