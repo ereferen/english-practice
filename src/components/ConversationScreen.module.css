@@ -822,3 +822,27 @@
 .levelPicker select {
   font-size: 0.85rem;
 }
+
+/* Issue #326 (aki ペルソナ巡回): 390px 幅だと副操作ボタンが高さ 24〜31px で
+   指では狙いにくかった（話題チップ 29px / ヒント 31px / 読み上げ 27px /
+   クリア・戻る 24px）。語タップ (#290) の 39px に揃えるどころか小さい。
+   文字サイズと余白の見え方は変えず、箱だけを --tap-min (44px) まで広げる。
+   これらは ghost（透明背景）なので、増えるのは透明な当たり判定だけ。
+   デスクトップ（マウス）は今の寸法のまま。 */
+@media (max-width: 48rem) {
+  .clearButton,
+  .speakButton,
+  .topicButton,
+  .topicChip,
+  .hintButton,
+  .hintChip,
+  .hintClose,
+  /* 「戻る」だけはモジュールクラスを持たない素の ghost なので、行ごと揃える */
+  .headerActions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap-min);
+    min-width: var(--tap-min);
+  }
+}

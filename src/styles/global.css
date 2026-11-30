@@ -47,6 +47,12 @@
 
   --max-width: 640px;
 
+  /* Issue #326: 指の当たり判定の下限。スマホ幅では小さな副操作（話題チップ・
+     ヒント・読み上げ・ヘッダー）が 24〜31px で狙いにくかったので、見た目の
+     文字サイズは変えずに箱の高さ・幅をこれ以上に揃える。語タップ (#290) の
+     39px より広い基準をここ1か所に持たせ、再発を防ぐ。 */
+  --tap-min: 44px;
+
   /* Issue #39: 3-layer typography (DESIGN.md §Typography).
      Bundled via @fontsource in main.tsx; fallback chains keep layout
      intact even if webfont files fail to load. */

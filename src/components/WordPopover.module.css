@@ -52,6 +52,19 @@
   margin-left: 0.25rem;
 }
 
+/* Issue #326: スマホ幅では 🔊 / ✕ が 24×22px で押しにくい。文字は同じまま
+   箱だけ --tap-min (44px) 角に広げる（ghost なので透明な当たり判定のみ増える）。 */
+@media (max-width: 48rem) {
+  .iconButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--tap-min);
+    min-width: var(--tap-min);
+    padding: 0 0.55rem;
+  }
+}
+
 .source {
   margin: 0.35rem 0 0;
   font-size: 0.75rem;
