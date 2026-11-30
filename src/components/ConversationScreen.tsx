@@ -32,8 +32,10 @@ import {
   extractContentWithLlm,
   mergeIntoConversationDeck,
   needsSourceWarning as domainNeedsSourceWarning,
+  isFutileCorrection,
   normalizeTermKey,
 } from "../domain/conversationExtract";
+import { diffWords } from "../domain/wordDiff";
 import { MIN_QUIZ_WORDS } from "../content/loader";
 import {
   HintFormatError,
@@ -551,7 +553,9 @@ export default function ConversationScreen({
         setChecked(
           new Set(
             fresh
-              .map((item, i) => (needsSourceWarning(item) ? -1 : i))
+              .map((item, i) =>
+                needsSourceWarning(item) || isFutileCorrection(item) ? -1 : i,
+              )
               .filter((i) => i >= 0),
           ),
         );
@@ -1447,31 +1451,77 @@ export default function ConversationScreen({
                   {/* Issue #233: どの発言から拾った項目なのか分からないと、
                       LLM が別の文を拾っていても気づけないまま暗記することになる。
                       元の発言を引用ブロックで出し、会話に無い語なら警告する。 */}
-                  {item.sourceText && (
-                    <p className={styles.extractSource}>
-                      <span className={styles.extractSourceLabel}>
-                        元の発言
-                      </span>
-                      「{item.sourceText}」
-                      {needsSourceWarning(item) && (
-                        <span
-                          className={styles.extractSourceWarn}
-                          role="status"
-                        >
-                          ⚠ この文には「{item.term}
-                          」もその活用形も見つかりません
-                          （既定では追加しません）
+                  {/* Issue #324: 見出し語と元の発言が同一の文なら引用を1回に畳む
+                      （同じ英文が3回並ぶのを解消）。 */}
+                  {item.sourceText &&
+                    normalizeTermKey(item.sourceText) !==
+                      normalizeTermKey(item.term) && (
+                      <p className={styles.extractSource}>
+                        <span className={styles.extractSourceLabel}>
+                          元の発言
                         </span>
-                      )}
-                    </p>
-                  )}
-                  {item.example && (
-                    <p className={styles.extractExample}>
-                      {item.type === "grammar-correction" &&
-                      item.correctedVersion
-                        ? `✓ ${item.correctedVersion}`
-                        : item.example}
-                    </p>
+                        「{item.sourceText}」
+                        {needsSourceWarning(item) && (
+                          <span
+                            className={styles.extractSourceWarn}
+                            role="status"
+                          >
+                            ⚠ この文には「{item.term}
+                            」もその活用形も見つかりません
+                            （既定では追加しません）
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  {/* Issue #324: 訂正文は語単位の差分で出す（追加=下線、削除=取り消し線）。
+                      元の文と1文字も変わらない「空振りの訂正」は ✓ で通さず、
+                      その旨を出して既定 OFF にする。 */}
+                  {item.type === "grammar-correction" &&
+                  item.correctedVersion ? (
+                    isFutileCorrection(item) ? (
+                      <p
+                        className={`${styles.extractExample} ${styles.extractFutile}`}
+                        role="status"
+                        data-testid="conversation-extract-futile"
+                      >
+                        訂正内容を取得できませんでした（元の文と同じため差分がありません）
+                      </p>
+                    ) : (
+                      <p
+                        className={styles.extractExample}
+                        data-testid="conversation-extract-diff"
+                      >
+                        {diffWords(
+                          item.sourceText.trim() || item.term,
+                          item.correctedVersion,
+                        ).map((seg, si) => {
+                          const text = (
+                            <Fragment key={si}>
+                              {si > 0 ? " " : null}
+                              {seg.text}
+                            </Fragment>
+                          );
+                          if (seg.kind === "same") return text;
+                          return (
+                            <span
+                              key={si}
+                              className={
+                                seg.kind === "add"
+                                  ? styles.diffAdd
+                                  : styles.diffRemove
+                              }
+                            >
+                              {si > 0 ? " " : null}
+                              {seg.text}
+                            </span>
+                          );
+                        })}
+                      </p>
+                    )
+                  ) : (
+                    item.example && (
+                      <p className={styles.extractExample}>{item.example}</p>
+                    )
                   )}
                   {item.explanation && (
                     <p className={styles.extractNote}>{item.explanation}</p>

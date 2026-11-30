@@ -217,9 +217,12 @@ export function parseExtractionResult(
     const learnerMessages = nonSystem.filter((m) => m.role === "user");
     const llmSourceText = cleanText(item.sourceText);
     // 直接の手がかり（index / term一致 / sourceText一致）が PARTNER を指す場合は採らない。
-    let grammarSource = [indexed, matched, llmSourceText
-      ? learnerMessages.find((m) => m.content.includes(llmSourceText))
-      : undefined
+    let grammarSource = [
+      indexed,
+      matched,
+      llmSourceText
+        ? learnerMessages.find((m) => m.content.includes(llmSourceText))
+        : undefined,
     ].find((m) => m?.role === "user");
     if (item.type === "grammar-correction" && !grammarSource && indexed) {
       // PARTNER の直後に「訂正」が来る並びなので、直前の LEARNER 発話を原文とみなす。
@@ -428,6 +431,19 @@ export function needsSourceWarning(item: ExtractedContent): boolean {
   const source = item.sourceText?.trim();
   if (!source) return false;
   return !containsTermOrStem(source, item.term);
+}
+
+/**
+ * Issue #324: 文法訂正の correctedVersion が原文と「空白・大文字小文字・句読点」
+ * 以外で変わっていない（＝空振りの訂正）。✓ で通すと直したつもりになるため、
+ * 既定 OFF にして「訂正内容を取得できませんでした」と出す。
+ * 原文は学習者の発話（sourceText）を優先し、無ければ term（誤文）を使う。
+ */
+export function isFutileCorrection(item: ExtractedContent): boolean {
+  if (item.type !== "grammar-correction") return false;
+  if (!item.correctedVersion?.trim()) return false;
+  const original = item.sourceText.trim() || item.term;
+  return normalizeTermKey(original) === normalizeTermKey(item.correctedVersion);
 }
 
 /** 比較用の正規化キー（小文字化・句読点除去・空白圧縮） */

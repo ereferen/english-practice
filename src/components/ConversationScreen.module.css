@@ -631,6 +631,27 @@
   font-size: 0.85rem;
 }
 
+/* Issue #324: 文法訂正の語単位差分。追加語は下線＋色、削除語は取り消し線＋薄字。
+   色だけに頼らないのは、色覚差があっても「足した/消した」が読めるようにするため。 */
+.diffAdd {
+  color: var(--color-accent-gold, #d4a72c);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+.diffRemove {
+  color: var(--color-muted);
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+/* Issue #324: 空振りの訂正（元の文と同じ）は ✓ ではなく注意として出す */
+.extractFutile {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
 /* Issue #233: 「元の発言」の引用ブロック。どの発言から拾った項目かを
    会話の流れに戻らずに確認できるようにする。 */
 .extractSource {
