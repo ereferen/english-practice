@@ -736,7 +736,9 @@ describe("ConversationScreen (issue #158 話題の保持)", () => {
 
     // 話題は設定側に残る（次に開いたときの復元はこちらで担保する）
     await waitFor(() =>
-      expect(saveSettings).toHaveBeenCalledWith({ conversationTopicId: "gaming" }),
+      expect(saveSettings).toHaveBeenCalledWith({
+        conversationTopicId: "gaming",
+      }),
     );
     // 学習者の発言が無いセッションは1件も保存されない（0往復の枠を食わない）
     expect(
@@ -771,7 +773,9 @@ describe("ConversationScreen (issue #158 話題の保持)", () => {
     await waitFor(() =>
       expect(gamingChip.getAttribute("aria-pressed")).toBe("true"),
     );
-    await waitFor(() => expect(first.settings.conversationTopicId).toBe("gaming"));
+    await waitFor(() =>
+      expect(first.settings.conversationTopicId).toBe("gaming"),
+    );
     view.unmount();
 
     // 2回目はタブに戻ってきた想定（同じ設定を持った端末で開き直す）
@@ -1438,5 +1442,100 @@ describe("ConversationScreen (issue #301 抽出パネルの可視性)", () => {
         (args[0] as { block?: string } | undefined)?.block === "start",
     );
     expect(startsAtCard).toBe(true);
+  });
+});
+
+/**
+ * Issue #324: 文法訂正カードに差分が出ず、同じ英文が3回並ぶだけだった。
+ * 訂正文は語単位の差分で出し、空振りの訂正（原文と同一）は既定 OFF + 明示。
+ */
+describe("ConversationScreen (issue #324 文法訂正カードの差分)", () => {
+  const convo: ConversationRecord = {
+    id: CONVERSATION_RECORD_ID,
+    messages: [
+      {
+        id: "m1",
+        role: "user",
+        content: "we played until midnight and i was so tired next morning",
+        createdAt: "2026-10-13T12:00:00.000Z",
+      },
+      {
+        id: "m2",
+        role: "assistant",
+        content: "Sounds like a long night!",
+        createdAt: "2026-10-13T12:00:01.000Z",
+      },
+      {
+        id: "m3",
+        role: "user",
+        content: "Yeah, I was wiped out.",
+        createdAt: "2026-10-13T12:00:02.000Z",
+      },
+    ],
+    draft: "",
+    topicId: null,
+    updatedAt: "2026-10-13T12:00:03.000Z",
+  };
+
+  const grammarItems = (correctedVersion: string) =>
+    JSON.stringify({
+      items: [
+        {
+          type: "grammar-correction",
+          sourceMessageIndex: 0,
+          term: "we played until midnight and i was so tired next morning",
+          meaning:
+            "冠詞が抜けている / 数えられる名詞の単数形には a / an が必要です",
+          correctedVersion,
+          explanation: "next morning の前に the を置きます。",
+        },
+      ],
+    });
+
+  async function renderAndExtract(content: string) {
+    requestLlmChatMock.mockResolvedValue({ content });
+    const { storage } = makeStorage(convo, true);
+    const user = userEvent.setup();
+    render(
+      <ConversationScreen
+        state={makeState()}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+    await user.click(
+      await screen.findByRole("button", { name: /この会話から学ぶ/ }),
+    );
+    return { user };
+  }
+
+  it("訂正後は語単位の差分で出し、追加語と削除語を強調する", async () => {
+    await renderAndExtract(
+      grammarItems(
+        "We played until midnight and I was so tired the next morning.",
+      ),
+    );
+
+    const diff = await screen.findByTestId("conversation-extract-diff");
+    expect(diff.textContent).toContain("the next morning");
+    // 大文字小文字だけの差（i → I）は差分として数えない
+    expect(diff.textContent).not.toContain("✓");
+    // 見出し語と元の発言が同一なので引用は1回に畳む
+    expect(screen.queryByText("元の発言")).toBeNull();
+    // 差分が実質あるので既定でチェックが入る
+    const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+  });
+
+  it("原文と同一の訂正（空振り）は既定 OFF でメッセージを出す", async () => {
+    await renderAndExtract(
+      grammarItems("we played until midnight and i was so tired next morning"),
+    );
+
+    const futile = await screen.findByTestId("conversation-extract-futile");
+    expect(futile.textContent).toContain("訂正内容を取得できませんでした");
+    expect(screen.queryByTestId("conversation-extract-diff")).toBeNull();
+    const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
   });
 });
