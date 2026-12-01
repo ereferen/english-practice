@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AppState, Action } from "../app/types";
 import type {
   StorageProvider,
@@ -22,6 +22,11 @@ interface Props {
   onBack?: () => void;
   /** Issue #170: 「戻る」ボタンの文言（会話から来たときは「会話に戻る」） */
   backLabel?: string;
+  /**
+   * Issue #336: 警告バナーなどから開いたとき、スクロールして見せるセクション。
+   * `llm` なら「英会話 AI 設定」カードの先頭へ着地する。
+   */
+  focusSection?: string | null;
 }
 
 /**
@@ -43,6 +48,7 @@ export default function Settings({
   storage,
   onBack,
   backLabel = "戻る",
+  focusSection = null,
 }: Props) {
   const [settings, setSettings] = useState<SettingsType>(DEFAULT_SETTINGS);
   const [exported, setExported] = useState("");
@@ -93,6 +99,33 @@ export default function Settings({
     setGoalDraft(String(clamped));
     if (clamped !== settings.dailyGoalWords) void save({ dailyGoalWords: clamped });
   };
+
+  // Issue #335: 目標語数の保存は blur / Enter だけだったため、SPA のリンク遷移
+  // （blur が走らない）で打ち替えた値が捨てられていた。アンマウント時に確定する。
+  const goalStateRef = useRef({ draft: goalDraft, saved: settings.dailyGoalWords });
+  goalStateRef.current = { draft: goalDraft, saved: settings.dailyGoalWords };
+  useEffect(
+    () => () => {
+      const { draft, saved } = goalStateRef.current;
+      const trimmed = draft.trim();
+      const parsed = Number(trimmed);
+      if (trimmed === "" || !Number.isInteger(parsed) || parsed < 1) return;
+      const clamped = Math.min(100, parsed);
+      if (clamped !== saved) void storage.saveSettings({ dailyGoalWords: clamped });
+    },
+    [storage],
+  );
+
+  // Issue #336: 「設定を開く」から来たときは、直すべきカードまでスクロールする
+  // （設定ページは約1,500px あり、1366×768 では英会話 AI 設定が画面外だった）。
+  useEffect(() => {
+    if (!focusSection) return;
+    const target = document.getElementById(`settings-${focusSection}`);
+    if (!target) return;
+    // jsdom には scrollIntoView が無いので、存在だけ確認して呼ぶ。
+    if (typeof target.scrollIntoView !== "function") return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusSection]);
 
   const handleExport = async () => {
     const data = await storage.exportAll();
@@ -296,6 +329,11 @@ export default function Settings({
               className={`${styles.field} ${styles.goalNumber}`}
             />
           </label>
+          {/* Issue #335: 確定が blur / Enter だけだと分からず、SPA のリンク遷移で
+              打ち替えた値が黙って捨てられていた。確定方法を明示する。 */}
+          <p className={styles.hint}>
+            Enter または欄外クリックで確定します（画面を離れるときも保存します）。
+          </p>
         </div>
 
         <div className="card">
@@ -381,7 +419,7 @@ export default function Settings({
           </p>
         </div>
 
-        <div className="card">
+        <div className="card" id="settings-llm">
           <h3>英会話 AI 設定</h3>
           {/* Issue #213: 状態表示は1行に統合（未設定 / 保存済み（未検証）/
               検証済み）。入力の自動保存は下の detail で説明する。 */}

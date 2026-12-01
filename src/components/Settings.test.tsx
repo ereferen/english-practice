@@ -182,3 +182,75 @@ describe("Settings 目標語数 (issue #309)", () => {
     expect(storage.saveSettings).toHaveBeenCalledWith({ dailyGoalWords: 100 });
   });
 });
+
+// Issue #335: 打ち替えたまま Enter を押さずリンクで移動すると保存されず、
+// 目標語数が元に戻っていた（blur が走らない SPA 遷移）。アンマウント時に確定する。
+describe("Settings 目標語数の離脱時保存 (issue #335)", () => {
+  function renderGoal() {
+    const storage = {
+      loadSettings: vi.fn(async () => ({ ...DEFAULT_SETTINGS, dailyGoalWords: 10 })),
+      saveSettings: vi.fn(async () => {}),
+    } as unknown as StorageProvider;
+    const view = render(
+      <Settings state={initialState} dispatch={vi.fn()} storage={storage} />,
+    );
+    return { storage, view };
+  }
+
+  it("確定せずに画面を離れても、打ち替えた値を保存する", async () => {
+    const user = userEvent.setup();
+    const { storage, view } = renderGoal();
+    const input = (await screen.findByLabelText("1日の目標語数")) as HTMLInputElement;
+
+    await user.clear(input);
+    await user.type(input, "20");
+    expect(storage.saveSettings).not.toHaveBeenCalled();
+
+    view.unmount();
+    expect(storage.saveSettings).toHaveBeenCalledWith({ dailyGoalWords: 20 });
+  });
+
+  it("未変更・不正値のまま離れたら保存しない", async () => {
+    const user = userEvent.setup();
+    const { storage, view } = renderGoal();
+    const input = (await screen.findByLabelText("1日の目標語数")) as HTMLInputElement;
+
+    await user.clear(input);
+    view.unmount();
+    expect(storage.saveSettings).not.toHaveBeenCalled();
+  });
+});
+
+// Issue #336: 警告バナーの「設定を開く」がページ先頭に着地し、1366×768 では
+// 直すべき「英会話 AI 設定」が画面外だった。focusSection 指定でそのカードまで
+// スクロールする。
+describe("Settings セクション着地 (issue #336)", () => {
+  it("focusSection=llm なら英会話 AI 設定カードへスクロールする", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(
+      <Settings
+        state={initialState}
+        dispatch={vi.fn()}
+        storage={makeStorage()}
+        focusSection="llm"
+      />,
+    );
+
+    await screen.findByRole("heading", { name: "英会話 AI 設定" });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.instances[0]).toBe(
+      document.getElementById("settings-llm"),
+    );
+  });
+
+  it("focusSection 未指定ならスクロールしない", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(
+      <Settings state={initialState} dispatch={vi.fn()} storage={makeStorage()} />,
+    );
+    await screen.findByRole("heading", { name: "英会話 AI 設定" });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});

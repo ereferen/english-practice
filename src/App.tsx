@@ -52,6 +52,10 @@ export default function App() {
   const [settingsReturn, setSettingsReturn] = useState<Screen>({
     name: "home",
   });
+  // Issue #336: 警告バナーの「設定を開く」はページ先頭に着地し、1366×768 では
+  // 直すべき「英会話 AI 設定」が画面外だった。開いた理由（どのセクションか）を
+  // 持ち回り、Settings 側でそのカードまでスクロールする。
+  const [settingsFocus, setSettingsFocus] = useState<string | null>(null);
 
   // Issue #95: wrap every screen-changing dispatch in a View Transition
   // (graceful instant fallback on unsupported browsers / reduced motion).
@@ -60,6 +64,7 @@ export default function App() {
     // 直前の値を保つので、設定 → 設定 の移動では壊れない）。
     if (action.type === "go" && action.screen.name !== "settings") {
       setSettingsReturn(action.screen);
+      setSettingsFocus(null);
     }
     const to = actionScreenName(action);
     if (!to || to === state.screen.name) {
@@ -297,6 +302,7 @@ export default function App() {
             backLabel={
               settingsReturn.name === "conversation" ? "会話に戻る" : "戻る"
             }
+            focusSection={settingsFocus}
           />
         );
       case "conversation":
@@ -330,9 +336,10 @@ export default function App() {
         storage={storage}
         screenName={state.screen.name}
         revision={settingsRevision}
-        onOpenSettings={() =>
-          dispatchTransitioned({ type: "go", screen: { name: "settings" } })
-        }
+        onOpenSettings={() => {
+          setSettingsFocus("llm");
+          dispatchTransitioned({ type: "go", screen: { name: "settings" } });
+        }}
       />
       {/* Issue #84: scene-change dip — remount animation on screen switch */}
       <main id="main-content" key={state.screen.name} className={styles.scene}>
