@@ -428,6 +428,61 @@ describe("QuizScreen", () => {
       expect.objectContaining({ type: "finishQuiz" }),
     );
   });
+
+  // Issue #334 の差し戻し: フォーカスを移した「次へ」ボタンにフォーカスがあると
+  // window のショートカットは届かない（isEditableTarget が BUTTON を除外）。
+  // → で進む・Esc で中断、という既存のキーボード操作をボタン側で受ける。
+  it("advances with ArrowRight while the next button has focus (#334)", async () => {
+    const deck = makeTestDeck();
+    const dispatch = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <QuizScreen
+        state={makeState(deck)}
+        dispatch={dispatch}
+        storage={makeStorageMock()}
+        deckId="test-deck"
+        lessonId="lesson-1"
+        focusWordIds={[fixtureWords[0].wordId]}
+      />,
+    );
+
+    await user.keyboard("1");
+
+    const result = screen.getByRole("button", { name: "結果を見る" });
+    expect(document.activeElement).toBe(result);
+
+    await user.keyboard("{ArrowRight}");
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "finishQuiz" }),
+    );
+  });
+
+  it("aborts with Escape while the next button has focus (#334)", async () => {
+    const deck = makeTestDeck();
+    const dispatch = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <QuizScreen
+        state={makeState(deck)}
+        dispatch={dispatch}
+        storage={makeStorageMock()}
+        deckId="test-deck"
+        lessonId="lesson-1"
+        focusWordIds={[fixtureWords[0].wordId]}
+      />,
+    );
+
+    await user.keyboard("1");
+    const next = screen.getByRole("button", { name: /次へ|結果を見る/ });
+    expect(document.activeElement).toBe(next);
+
+    await user.keyboard("{Escape}");
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "go",
+      screen: { name: "deckHome", deckId: "test-deck" },
+    });
+  });
 });
 
 /** Text search over the whole rendered document (helpers above use screen). */

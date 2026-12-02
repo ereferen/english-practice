@@ -8,7 +8,10 @@ import { nextReviewState, systemClock } from "../domain/srs";
 import { uuid } from "../domain/uuid";
 import { allWords } from "../content/loader";
 import type { Word } from "../content/schema";
-import { useKeyboardShortcuts } from "../app/useKeyboardShortcuts";
+import {
+  handleFeedbackButtonKeyDown,
+  useKeyboardShortcuts,
+} from "../app/useKeyboardShortcuts";
 import AnswerDetail from "./AnswerDetail";
 import styles from "./QuizScreen.module.css";
 
@@ -512,6 +515,12 @@ export default function ReviewSession({
           <button
             className={`primary ${styles.nextButton}`}
             onClick={handleNext}
+            onKeyDown={(e) =>
+              handleFeedbackButtonKeyDown(e, {
+                onNext: handleNext,
+                onAbort: () => dispatch(goBack),
+              })
+            }
             ref={nextButtonRef}
           >
             {isLast ? "完了する" : "次へ"}

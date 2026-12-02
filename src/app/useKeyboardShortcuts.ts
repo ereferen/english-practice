@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 export type ShortcutHandler = (e: KeyboardEvent) => void;
 export type ShortcutMap = Record<string, ShortcutHandler>;
@@ -22,6 +23,27 @@ export function isEditableTarget(t: EventTarget | null): boolean {
     tag === "A" ||
     t.isContentEditable
   );
+}
+
+/**
+ * Issue #334: 答え合わせ後にフォーカスを移した「次へ」ボタン用のキー処理。
+ *
+ * `isEditableTarget` は BUTTON を除外するので、ボタンにフォーカスがある間は
+ * window 側の ArrowRight（進む）/ Escape（中断）が握り潰される。フォーカス移動は
+ * 残したいので、ボタン自身で同じキーを拾って明示的に流す。
+ * Enter / Space はブラウザ標準のボタン操作に任せる。
+ */
+export function handleFeedbackButtonKeyDown(
+  e: ReactKeyboardEvent<HTMLElement>,
+  handlers: { onNext: () => void; onAbort: () => void },
+): void {
+  if (e.key === "ArrowRight") {
+    e.preventDefault();
+    handlers.onNext();
+  } else if (e.key === "Escape") {
+    e.preventDefault();
+    handlers.onAbort();
+  }
 }
 
 /**
