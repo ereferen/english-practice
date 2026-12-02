@@ -8,7 +8,10 @@ import { nextReviewState, systemClock } from "../domain/srs";
 import { uuid } from "../domain/uuid";
 import { allWords } from "../content/loader";
 import type { Word } from "../content/schema";
-import { useKeyboardShortcuts } from "../app/useKeyboardShortcuts";
+import {
+  handleFeedbackButtonKeyDown,
+  useKeyboardShortcuts,
+} from "../app/useKeyboardShortcuts";
 import AnswerDetail from "./AnswerDetail";
 import styles from "./QuizScreen.module.css";
 
@@ -246,6 +249,14 @@ export default function ReviewSession({
   };
 
   const goHome: Action = { type: "go", screen: { name: "home" } };
+
+  // Issue #334: 復習の最終問も同じ。答え合わせが出たら「次へ / 完了する」へ
+  // フォーカスを移し、Enter / Space で必ず進めるようにする。
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!showFeedback) return;
+    nextButtonRef.current?.focus({ preventScroll: true });
+  }, [showFeedback, index]);
 
   useKeyboardShortcuts({
     "1": () => handleChooseById(current?.item.choices[0]?.choiceId),
@@ -504,6 +515,13 @@ export default function ReviewSession({
           <button
             className={`primary ${styles.nextButton}`}
             onClick={handleNext}
+            onKeyDown={(e) =>
+              handleFeedbackButtonKeyDown(e, {
+                onNext: handleNext,
+                onAbort: () => dispatch(goBack),
+              })
+            }
+            ref={nextButtonRef}
           >
             {isLast ? "完了する" : "次へ"}
           </button>

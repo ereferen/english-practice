@@ -173,6 +173,41 @@ describe("DeckList 単語を追加（issue #178）", () => {
     expect(saved.deck.lessons[0].words).toHaveLength(2);
   });
 
+  // Issue #332: 2 行貼って 2 行目だけ書式が崩れているとき、1 行目だけ追加しつつ
+  // 「2 行目が落ちた理由」をダイアログを閉じた後も残す。
+  it("書式が崩れた行を黙って捨てず、行番号と理由を通知に残す", async () => {
+    const { decks } = await loadBundledDecks();
+    const saveUserDeck = vi.fn().mockResolvedValue(undefined);
+    const storage = { saveUserDeck } as unknown as StorageProvider;
+
+    render(
+      <DeckList
+        state={makeState([decks[0].deck])}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "単語を追加" }));
+    await user.type(
+      screen.getByRole("textbox"),
+      "chill out, 落ち着く\ncommuted yesterday",
+    );
+    await user.click(screen.getByRole("button", { name: "追加する" }));
+
+    const notice = await screen.findByRole("status");
+    expect(notice.textContent).toContain("1 語を");
+    expect(notice.textContent).toContain("2 行のうち 1 行は書式が違う");
+    const list = screen.getByTestId("add-skipped-lines");
+    expect(list.textContent).toContain("2行目");
+    expect(list.textContent).toContain(
+      "語と意味をカンマ（またはタブ）で区切ってください",
+    );
+    const saved = saveUserDeck.mock.calls[0][0];
+    expect(saved.deck.lessons[0].words).toHaveLength(1);
+  });
+
   it("「意味を上書き」を選ぶと重複語の意味が更新され、それが通知に出る", async () => {
     // Issue #275（残作業）: 重複はスキップ固定だったのを選べるようにする。
     const { decks } = await loadBundledDecks();

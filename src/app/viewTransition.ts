@@ -51,7 +51,11 @@ export function directionFor(from: string, to: string): TransitionDirection {
 }
 
 interface ViewTransitionDoc {
-  startViewTransition?: (callback: () => void) => { finished: Promise<void> };
+  startViewTransition?: (callback: () => void) => {
+    /** 遷移が始まる前に解決／追い越されると "Transition was skipped" で reject。 */
+    ready?: Promise<void>;
+    finished: Promise<void>;
+  };
   documentElement: HTMLElement;
 }
 
@@ -88,7 +92,15 @@ export function runScreenTransition(
       // (same pattern as the official React docs guidance).
       flushSync(update);
     });
-    void vt.finished.finally(() => root.classList.remove(cls));
+    // Issue #334: `ready` / `finished` は新しい遷移に追い越されると
+    // DOMException ("Transition was skipped") で reject する。catch しないと
+    // 未処理の rejection がブラウザのコンソールにエラーとして残り、
+    // 「Enter が効かない」と見分けが付かなくなる。画面遷移自体は update()
+    // 側で完了しているので、ここは握ってよい。
+    void vt.ready?.catch(() => {});
+    void vt.finished
+      .catch(() => {})
+      .finally(() => root.classList.remove(cls));
   } catch {
     root.classList.remove(cls);
     update();

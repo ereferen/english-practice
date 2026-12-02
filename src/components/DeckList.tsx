@@ -10,6 +10,7 @@ import {
   mergeIntoManualDeck,
   parseManualWords,
   type DuplicatePolicy,
+  type ManualLineIssue,
 } from "../domain/manualDeck";
 import type { StorageProvider, ReviewState } from "../storage/types";
 import { storage as defaultStorage } from "../storage/dexieProvider";
@@ -39,20 +40,28 @@ export function noticeFor(
   skipped: number,
   title: string,
   updated = 0,
+  badLineCount = 0,
 ): string {
+  let head: string;
   if (added === 0 && updated === 0) {
-    return `✓ ${submitted} 語とも既に「${title}」にあります（重複は追加していません）。意味を変えるときはデッキ詳細の「編集」から。`;
+    head = `${submitted} 語とも既に「${title}」にあります（重複は追加していません）。意味を変えるときはデッキ詳細の「編集」から。`;
+  } else if (added === 0) {
+    head = `${updated} 語の意味を「${title}」で更新しました（${submitted} 語中 ${skipped} 語は変更なし）。`;
+  } else {
+    const footnotes: string[] = [];
+    if (updated > 0) footnotes.push(`${updated} 語の意味を更新`);
+    if (skipped > 0) footnotes.push(`${skipped} 語は既にあったのでスキップ`);
+    head =
+      footnotes.length > 0
+        ? `${added} 語を「${title}」に追加しました（${submitted} 語中、${footnotes.join("、")}）。`
+        : `${added} 語を「${title}」に追加しました。`;
   }
-  if (added === 0) {
-    return `✓ ${updated} 語の意味を「${title}」で更新しました（${submitted} 語中 ${skipped} 語は変更なし）。`;
+  // Issue #332: 書式が崩れた行は黙って消さない。貼った行数と追加できた行数の
+  // 差をその場で示し、内訳（行番号と理由）は通知に残す。
+  if (badLineCount > 0) {
+    head += ` 貼り付けた ${submitted + badLineCount} 行のうち ${badLineCount} 行は書式が違うため追加していません（下の一覧）。`;
   }
-  const footnotes: string[] = [];
-  if (updated > 0) footnotes.push(`${updated} 語の意味を更新`);
-  if (skipped > 0) footnotes.push(`${skipped} 語は既にあったのでスキップ`);
-  if (footnotes.length > 0) {
-    return `✓ ${added} 語を「${title}」に追加しました（${submitted} 語中、${footnotes.join("、")}）。`;
-  }
-  return `✓ ${added} 語を「${title}」に追加しました。`;
+  return `✓ ${head}`;
 }
 
 export default function DeckList({
@@ -67,6 +76,8 @@ export default function DeckList({
   // Issue #275: 「追加したのか、重複で弾かれたのか」を黙って捨てない。
   // 追加後にダイアログが閉じるだけだったので、一覧側に結果を1行残す。
   const [notice, setNotice] = useState<string | null>(null);
+  // Issue #332: 書式エラーで落ちた行の内訳。ダイアログを閉じた後も通知に残す。
+  const [noticeIssues, setNoticeIssues] = useState<ManualLineIssue[]>([]);
   // Issue #275（残作業）: 既にある語をスキップするか意味を上書きするか。
   // 既定は従来どおりスキップ。入力中に切り替えられるよう、ダイアログ内に置く。
   const [duplicatePolicy, setDuplicatePolicy] =
@@ -171,6 +182,7 @@ export default function DeckList({
     setText("");
     setError(null);
     setNotice(null);
+    setNoticeIssues([]);
     setAdding(true);
   };
 
@@ -223,8 +235,17 @@ export default function DeckList({
       const added = merged ? merged.added : parsed.words.length;
       const skipped = merged ? merged.skipped : 0;
       const updated = merged ? merged.updated : 0;
+      // Issue #332: 落ちた行があれば「何行目がなぜ落ちたか」を通知に残す。
+      setNoticeIssues(parsed.skipped);
       setNotice(
-        noticeFor(parsed.words.length, added, skipped, savedTitle, updated),
+        noticeFor(
+          parsed.words.length,
+          added,
+          skipped,
+          savedTitle,
+          updated,
+          parsed.skipped.length,
+        ),
       );
       setAdding(false);
     } catch (e) {
@@ -295,7 +316,23 @@ export default function DeckList({
       {notice && (
         <div className={`card ${styles.notice}`} role="status">
           <span>{notice}</span>
-          <button className="ghost" type="button" onClick={() => setNotice(null)}>
+          {noticeIssues.length > 0 && (
+            <ul className={styles.noticeList} data-testid="add-skipped-lines">
+              {noticeIssues.map((issue) => (
+                <li key={issue.line}>
+                  {issue.line}行目: {issue.reason}
+                </li>
+              ))}
+            </ul>
+          )}
+          <button
+            className="ghost"
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              setNoticeIssues([]);
+            }}
+          >
             閉じる
           </button>
         </div>

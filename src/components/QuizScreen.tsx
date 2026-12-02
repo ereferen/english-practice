@@ -12,7 +12,10 @@ import {
 import { providersFromSettings } from "../domain/llm";
 import { buildWrongAnswerFeedback } from "../domain/quizFeedback";
 import { systemClock } from "../domain/srs";
-import { useKeyboardShortcuts } from "../app/useKeyboardShortcuts";
+import {
+  handleFeedbackButtonKeyDown,
+  useKeyboardShortcuts,
+} from "../app/useKeyboardShortcuts";
 import AnswerDetail from "./AnswerDetail";
 import styles from "./QuizScreen.module.css";
 
@@ -219,6 +222,23 @@ export default function QuizScreen({
     }
   };
 
+  // Issue #334: 最終問だけ Enter が効かない、という報告。グローバルのキー
+  // ショートカットは「ボタンなどにフォーカスがあると発火しない」ため、
+  // 答え合わせが出た時点で「次へ / 結果を見る」にフォーカスを移す。これで
+  // Enter も Space もブラウザ標準のボタン操作として必ず進む（読み上げでも
+  // 次に押すボタンがそのまま案内される）。preventScroll で勝手にスクロール
+  // させない。
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!showFeedback) return;
+    nextButtonRef.current?.focus({ preventScroll: true });
+  }, [showFeedback, index]);
+
+  // Issue #334: 最終問の Enter 修正でフォーカスを移した結果、ボタンにフォーカスが
+  // ある間は window の ArrowRight / Escape が効かなくなった。同じ動作をボタン側で流す。
+  const abortQuiz = () =>
+    dispatch({ type: "go", screen: { name: "deckHome", deckId } });
+
   // Keyboard shortcuts (issue #9): 1-4 to answer, Enter/→ to advance, Esc to abort.
   useKeyboardShortcuts({
     "1": () => handleChooseById(current?.choices[0]?.choiceId),
@@ -227,8 +247,7 @@ export default function QuizScreen({
     "4": () => handleChooseById(current?.choices[3]?.choiceId),
     Enter: () => (showFeedback ? handleNext() : undefined),
     ArrowRight: () => (showFeedback ? handleNext() : undefined),
-    Escape: () =>
-      dispatch({ type: "go", screen: { name: "deckHome", deckId } }),
+    Escape: abortQuiz,
   });
 
   if (!deck || !lessonWithDeck) {
@@ -519,6 +538,13 @@ export default function QuizScreen({
           <button
             className={`primary ${styles.nextButton}`}
             onClick={handleNext}
+            onKeyDown={(e) =>
+              handleFeedbackButtonKeyDown(e, {
+                onNext: handleNext,
+                onAbort: abortQuiz,
+              })
+            }
+            ref={nextButtonRef}
           >
             {isLast ? "結果を見る" : "次へ"}
           </button>
