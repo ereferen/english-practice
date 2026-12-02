@@ -392,6 +392,8 @@ export default function DeckList({
               <code>語, 意味, 例文(任意), 読み(任意), 品詞(任意)</code>{" "}
               の順で、カンマ区切り（タブ区切りも可）。例:{" "}
               <code>{MANUAL_WORDS_EXAMPLE}</code>
+              <br />
+              意味が分からない語は<code>語</code>だけでOK（「意味未設定」で保存し、後から編集で埋められます）。
             </p>
             <textarea
               ref={textareaRef}

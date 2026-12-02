@@ -1,5 +1,17 @@
 import { z } from "zod";
 
+/**
+ * Issue #333: 意味がまだ分からない語も追加できるようにする。
+ * 空の意味はこの固定文字列で保持し、クイズ生成からは除外する
+ * （「意味未設定」が正解・ダミー選択肢として出ると学習にならないため）。
+ */
+export const MEANING_UNSET = "意味未設定";
+
+export function hasRealMeaning(meaning: string): boolean {
+  const m = meaning.trim();
+  return m.length > 0 && m !== MEANING_UNSET;
+}
+
 export const slugSchema = z
   .string()
   .min(1)

@@ -10,6 +10,7 @@
  */
 
 import type { Deck, Word } from "../content/schema";
+import { MEANING_UNSET, hasRealMeaning } from "../content/schema";
 import { partOfSpeechFromInput } from "./partOfSpeech";
 import {
   CONVERSATION_DECK_ID,
@@ -75,7 +76,7 @@ export type ManualParseResult =
   | { ok: false; error: string };
 
 /** 行が読めなかったときの理由（全行だめなときのエラーメッセージにも使う）。 */
-const BAD_LINE_REASON = "語と意味をカンマ（またはタブ）で区切ってください";
+const BAD_LINE_REASON = "語を入力してください（意味は後からでも入れられます）";
 
 /** カタカナ読みらしいか（ひらがな・漢字・ラテン文字は含めない）。 */
 const KATAKANA_RE = /^[\u30a1-\u30fa\u30fc\u3005\u30fb\s]+$/;
@@ -145,14 +146,15 @@ export function parseManualWords(text: string): ManualParseResult {
 
     const example = exampleParts.join(", ").trim();
 
-    if (!term || !meaning) {
+    if (!term) {
       skipped.push({ line: i + 1, reason: BAD_LINE_REASON });
       continue;
     }
 
     words.push({
       term: term.slice(0, MAX_TERM_LEN),
-      meaning: meaning.slice(0, MAX_TEXT_LEN),
+      // Issue #333: 意味は任意。空なら「意味未設定」で保持し、後から編集で埋める。
+      meaning: (meaning || MEANING_UNSET).slice(0, MAX_TEXT_LEN),
       ...(example ? { example: example.slice(0, MAX_TEXT_LEN) } : {}),
       ...(reading ? { reading: reading.slice(0, MAX_TERM_LEN) } : {}),
       ...(partOfSpeech ? { partOfSpeech } : {}),
@@ -189,7 +191,7 @@ function manualToWord(item: ManualWordInput, index: number): Word {
     reading:
       item.reading?.trim() ||
       (/[^\u0020-\u007e]/.test(item.term) ? item.term : "—"),
-    meaning: item.meaning,
+    meaning: item.meaning || MEANING_UNSET,
     ...(item.partOfSpeech ? { partOfSpeech: item.partOfSpeech } : {}),
     examples: [{ en: item.example || item.term }],
     tags: ["manual"],
@@ -198,6 +200,9 @@ function manualToWord(item: ManualWordInput, index: number): Word {
 
 /** meaning の重複を連番で回避（validateDeckConsistency 対策）。 */
 function uniqueMeaning(meaning: string, seen: Set<string>): string {
+  // Issue #333: 「意味未設定」は同じ表示のまま複数語に持たせたい（連番を付けない）。
+  // 未設定語はクイズ生成から除外するので、重複しても選択肢は壊れない。
+  if (meaning === MEANING_UNSET) return meaning;
   if (!seen.has(normalizeTermKey(meaning))) {
     seen.add(normalizeTermKey(meaning));
     return meaning;
@@ -288,19 +293,24 @@ export function editDeckWord(
   if (index < 0) return { ok: false, error: "語が見つかりません" };
 
   const term = input.term.trim();
-  const meaning = input.meaning.trim();
-  if (!term || !meaning) {
-    return { ok: false, error: "語と意味は両方入力してください" };
+  // Issue #333: 意味は後から埋められる（空なら「意味未設定」に戻す）。
+  const meaning = input.meaning.trim() || MEANING_UNSET;
+  if (!term) {
+    return { ok: false, error: "語を入力してください" };
   }
 
   const termKey = normalizeTermKey(term);
-  const meaningKey = normalizeTermKey(meaning);
+  const meaningKey = hasRealMeaning(meaning) ? normalizeTermKey(meaning) : null;
   for (let i = 0; i < words.length; i++) {
     if (i === index) continue;
     if (normalizeTermKey(words[i].term) === termKey) {
       return { ok: false, error: "同じ語がすでにデッキにあります" };
     }
-    if (normalizeTermKey(words[i].meaning) === meaningKey) {
+    if (
+      meaningKey &&
+      hasRealMeaning(words[i].meaning) &&
+      normalizeTermKey(words[i].meaning) === meaningKey
+    ) {
       return { ok: false, error: "同じ意味がすでにデッキにあります" };
     }
   }
@@ -388,7 +398,12 @@ export function mergeIntoManualDeck(
         const hit = existingByKey.get(key);
         const nextMeaning = w.meaning.trim();
         // 意味が変わらないなら「更新」とは言わない（通知の数字を濁さない）。
-        if (hit && nextMeaning && normalizeTermKey(nextMeaning) !== normalizeTermKey(hit.meaning)) {
+        // Issue #333: 未設定（空で追加）で既存の意味を消さない。
+        if (
+          hit &&
+          hasRealMeaning(nextMeaning) &&
+          normalizeTermKey(nextMeaning) !== normalizeTermKey(hit.meaning)
+        ) {
           meaningUpdates.set(hit.wordId, nextMeaning);
         }
       }

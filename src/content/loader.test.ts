@@ -12,6 +12,7 @@ import {
   wordById,
 } from "./loader";
 import type { Deck } from "./schema";
+import { MEANING_UNSET } from "./schema";
 
 const baseDeck: Deck = {
   schemaVersion: "1.0",
@@ -403,6 +404,33 @@ describe("generateQuizzesForLesson", () => {
       expect(q.choices).toHaveLength(4);
       const answer = q.choices.find((c) => c.choiceId === q.answerChoiceId);
       expect(answer).toBeDefined();
+    }
+  });
+
+  // Issue #333: 意味が未設定の語はクイズ生成（正解・ダミー）から除外する。
+  it("does not quiz words whose meaning is unset (Issue #333)", () => {
+    const withUnset: Deck = {
+      ...baseDeck,
+      lessons: [
+        {
+          ...baseDeck.lessons[0],
+          words: [
+            ...baseDeck.lessons[0].words,
+            {
+              wordId: "gibberish",
+              term: "gibberish",
+              reading: "—",
+              meaning: MEANING_UNSET,
+              examples: [{ en: "gibberish" }],
+            },
+          ],
+        },
+      ],
+    };
+    const quizzes = generateQuizzesForLesson(withUnset, "l1");
+    expect(quizzes.some((q) => q.wordId === "gibberish")).toBe(false);
+    for (const q of quizzes) {
+      expect(q.choices.some((c) => c.text === MEANING_UNSET)).toBe(false);
     }
   });
 

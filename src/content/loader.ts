@@ -1,4 +1,4 @@
-import { parseDeckSafe } from "./schema";
+import { parseDeckSafe, hasRealMeaning } from "./schema";
 import type { Deck, Lesson, Quiz, Word } from "./schema";
 
 import beginnerCore from "./data/beginner-core.json";
@@ -244,10 +244,14 @@ export function generateQuizzesForLesson(deck: Deck, lessonId: string): Quiz[] {
   // 「5 語のレッスンなのにクイズは 3 問」を防ぎ、最低でも全語が 1 回は出るようにする。
   const explicit = lesson.quizzes ?? [];
   const covered = new Set(explicit.map((q) => q.wordId));
-  const uncovered = lesson.words.filter((w) => !covered.has(w.wordId));
+  // Issue #333: 意味が未設定の語は出題しない（「意味未設定」が正解・ダミー
+  // 選択肢として出てしまうため）。意味を埋めた時点で自動生成の対象に戻る。
+  const uncovered = lesson.words.filter(
+    (w) => !covered.has(w.wordId) && hasRealMeaning(w.meaning),
+  );
   if (uncovered.length === 0) return explicit;
 
-  const pool = allWords(deck);
+  const pool = allWords(deck).filter((w) => hasRealMeaning(w.meaning));
   if (pool.length < MIN_QUIZ_WORDS) return explicit;
 
   const quizzes: Quiz[] = [...explicit];
@@ -353,7 +357,7 @@ function pickDistractors(
 ): string[] {
   const used = usedDistractors.get(target.wordId) ?? [];
   const candidates = pool
-    .filter((w) => w.wordId !== target.wordId)
+    .filter((w) => w.wordId !== target.wordId && hasRealMeaning(w.meaning))
     .map((w) => w.meaning)
     .filter((m) => m !== target.meaning && !used.includes(m));
   const unique = Array.from(new Set(candidates));
