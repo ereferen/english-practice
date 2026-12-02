@@ -108,10 +108,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   margin: 0 0 1rem;
   border-left: 3px solid var(--color-accent, #d8a13a);
   font-size: 0.9rem;
+}
+
+/* Issue #332: 追加できなかった行の内訳（行番号 + 理由）。 */
+.noticeList {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+  color: var(--color-muted, #8a8a8a);
 }
 
 .actions {

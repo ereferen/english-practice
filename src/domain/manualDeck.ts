@@ -60,8 +60,22 @@ export interface ManualWordInput {
   partOfSpeech?: Word["partOfSpeech"];
 }
 
+/**
+ * Issue #332: 書式が崩れた行は「黙って消す」のではなく、行番号と理由を返す。
+ * 1 行だけ崩れた貼り付けで、その語が痕跡なく消えるのを防ぐ。
+ */
+export interface ManualLineIssue {
+  /** 1 始まりの行番号（貼り付けたテキスト上の行）。 */
+  line: number;
+  reason: string;
+}
+
 export type ManualParseResult =
-  { ok: true; words: ManualWordInput[] } | { ok: false; error: string };
+  | { ok: true; words: ManualWordInput[]; skipped: ManualLineIssue[] }
+  | { ok: false; error: string };
+
+/** 行が読めなかったときの理由（全行だめなときのエラーメッセージにも使う）。 */
+const BAD_LINE_REASON = "語と意味をカンマ（またはタブ）で区切ってください";
 
 /** カタカナ読みらしいか（ひらがな・漢字・ラテン文字は含めない）。 */
 const KATAKANA_RE = /^[\u30a1-\u30fa\u30fc\u3005\u30fb\s]+$/;
@@ -84,6 +98,8 @@ export const MANUAL_WORDS_EXAMPLE =
 export function parseManualWords(text: string): ManualParseResult {
   const lines = text.split(/\r?\n/);
   const words: ManualWordInput[] = [];
+  /** Issue #332: 書式が崩れた行（行番号 + 理由）を捨てずに集める。 */
+  const skipped: ManualLineIssue[] = [];
 
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
@@ -130,10 +146,8 @@ export function parseManualWords(text: string): ManualParseResult {
     const example = exampleParts.join(", ").trim();
 
     if (!term || !meaning) {
-      return {
-        ok: false,
-        error: `${i + 1}行目: 語と意味をカンマ（またはタブ）で区切ってください。例: ${MANUAL_WORDS_EXAMPLE}`,
-      };
+      skipped.push({ line: i + 1, reason: BAD_LINE_REASON });
+      continue;
     }
 
     words.push({
@@ -146,6 +160,14 @@ export function parseManualWords(text: string): ManualParseResult {
   }
 
   if (words.length === 0) {
+    // Issue #332: 1 行でも読めていれば、その語は追加して落ちた行だけ知らせる。
+    // 全行だめなときだけ従来どおりのエラー文（行番号 + 記入例）を返す。
+    if (skipped.length > 0) {
+      return {
+        ok: false,
+        error: `${skipped[0].line}行目: ${BAD_LINE_REASON}。例: ${MANUAL_WORDS_EXAMPLE}`,
+      };
+    }
     return { ok: false, error: "追加する語がありません" };
   }
   if (words.length > MAX_MANUAL_WORDS) {
@@ -154,7 +176,7 @@ export function parseManualWords(text: string): ManualParseResult {
       error: `一度に追加できるのは ${MAX_MANUAL_WORDS} 語までです（${words.length} 語）`,
     };
   }
-  return { ok: true, words };
+  return { ok: true, words, skipped };
 }
 
 /** 手動語 → wordSchema 検証を通る Word に変換する。 */

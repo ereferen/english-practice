@@ -219,6 +219,18 @@ export default function QuizScreen({
     }
   };
 
+  // Issue #334: 最終問だけ Enter が効かない、という報告。グローバルのキー
+  // ショートカットは「ボタンなどにフォーカスがあると発火しない」ため、
+  // 答え合わせが出た時点で「次へ / 結果を見る」にフォーカスを移す。これで
+  // Enter も Space もブラウザ標準のボタン操作として必ず進む（読み上げでも
+  // 次に押すボタンがそのまま案内される）。preventScroll で勝手にスクロール
+  // させない。
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!showFeedback) return;
+    nextButtonRef.current?.focus({ preventScroll: true });
+  }, [showFeedback, index]);
+
   // Keyboard shortcuts (issue #9): 1-4 to answer, Enter/→ to advance, Esc to abort.
   useKeyboardShortcuts({
     "1": () => handleChooseById(current?.choices[0]?.choiceId),
@@ -519,6 +531,7 @@ export default function QuizScreen({
           <button
             className={`primary ${styles.nextButton}`}
             onClick={handleNext}
+            ref={nextButtonRef}
           >
             {isLast ? "結果を見る" : "次へ"}
           </button>

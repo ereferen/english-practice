@@ -46,6 +46,26 @@ describe("parseManualWords (issue #178)", () => {
     expect(r.error).toContain("1行目");
   });
 
+  // Issue #332: 2 行貼って 1 行だけ書式が崩れているとき、崩れた行を
+  // 黙って捨てずに「行番号 + 理由」で返す（残りは普通に追加できる）。
+  it("書式が崩れた行だけを skipped として返し、他の行は通す", () => {
+    const r = parseManualWords("chill out, 落ち着く\ncommuted yesterday");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.words).toHaveLength(1);
+    expect(r.words[0].term).toBe("chill out");
+    expect(r.skipped).toEqual([
+      { line: 2, reason: "語と意味をカンマ（またはタブ）で区切ってください" },
+    ]);
+  });
+
+  it("全行だめなら従来どおり先頭行のエラーを返す", () => {
+    const r = parseManualWords("commute\nresilient");
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error).toContain("1行目");
+  });
+
   // Issue #251: ヘルプに出している例をそのまま貼れば通ること。
   // 以前はタブ区切りの例が HTML 上でスペースに潰れ、コピペすると必ず弾かれた。
   it("ヘルプの記入例をそのまま貼ると通る", () => {

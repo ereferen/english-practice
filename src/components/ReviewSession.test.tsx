@@ -125,8 +125,11 @@ describe("ReviewSession (issue #114)", () => {
     expect(buttons).toHaveLength(4);
     await userEvent.click(buttons[0]);
     expect(await screen.findByText(/[○×] (正解|不正解)/)).toBeTruthy();
-    // Last question → finishing shows the summary instead of a dead end.
-    await userEvent.click(screen.getByRole("button", { name: "完了する" }));
+    // Issue #334: 最終問の「完了する」でも Enter が効くこと。答え合わせが
+    // 出た時点でボタンへフォーカスが移るので、マウスに持ち替えなくてよい。
+    const finish = screen.getByRole("button", { name: "完了する" });
+    expect(document.activeElement).toBe(finish);
+    await userEvent.keyboard("{Enter}");
     expect(await screen.findByText("復習セッション完了")).toBeTruthy();
   });
 

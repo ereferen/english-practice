@@ -133,4 +133,36 @@ describe("runScreenTransition", () => {
     );
     matchMedia.mockRestore();
   });
+
+  // Issue #334: 遷移が追い越されると `finished` は "Transition was skipped"
+  // で reject する。catch しないと未処理 rejection がコンソールに残り、
+  // 「Enter が効かない」と混同される。
+  it("swallows a rejected finished promise and still cleans up the class", async () => {
+    const matchMedia = vi.spyOn(window, "matchMedia").mockImplementation(
+      (q) =>
+        ({
+          matches: false,
+          media: q,
+        }) as unknown as ReturnType<typeof window.matchMedia>,
+    );
+    document.documentElement.classList.remove("vt-forward", "vt-back");
+    const doc = {
+      startViewTransition: vi.fn((cb: () => void) => {
+        cb();
+        return {
+          finished: Promise.reject(new Error("Transition was skipped")),
+        };
+      }),
+      documentElement: document.documentElement,
+    } as unknown as TransitionDoc;
+    const update = vi.fn();
+    runScreenTransition(update, "forward", doc);
+    expect(update).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.documentElement.classList.contains("vt-forward")).toBe(
+      false,
+    );
+    matchMedia.mockRestore();
+  });
 });

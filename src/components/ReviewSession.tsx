@@ -247,6 +247,14 @@ export default function ReviewSession({
 
   const goHome: Action = { type: "go", screen: { name: "home" } };
 
+  // Issue #334: 復習の最終問も同じ。答え合わせが出たら「次へ / 完了する」へ
+  // フォーカスを移し、Enter / Space で必ず進めるようにする。
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!showFeedback) return;
+    nextButtonRef.current?.focus({ preventScroll: true });
+  }, [showFeedback, index]);
+
   useKeyboardShortcuts({
     "1": () => handleChooseById(current?.item.choices[0]?.choiceId),
     "2": () => handleChooseById(current?.item.choices[1]?.choiceId),
@@ -504,6 +512,7 @@ export default function ReviewSession({
           <button
             className={`primary ${styles.nextButton}`}
             onClick={handleNext}
+            ref={nextButtonRef}
           >
             {isLast ? "完了する" : "次へ"}
           </button>
