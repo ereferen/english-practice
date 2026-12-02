@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AppState, Action } from "../app/types";
 import type { StorageProvider, ReviewState } from "../storage/types";
 import type { Deck, Word } from "../content/schema";
+import { MEANING_UNSET } from "../content/schema";
 import { allWords } from "../content/loader";
 import { systemClock } from "../domain/srs";
 import { visibleExamples } from "../domain/examples";
@@ -152,7 +153,8 @@ export default function DeckHome({ state, dispatch, storage, deckId }: Props) {
     setEditingWordId(w.wordId);
     setWordDraft({
       term: w.term,
-      meaning: w.meaning,
+      // Issue #333: 「意味未設定」はプレースホルダなので空欄で見せる。
+      meaning: w.meaning === MEANING_UNSET ? "" : w.meaning,
       example: visibleExamples(w)[0]?.en ?? "",
       // Issue #191: "—" はプレースホルダ（＝未設定）なので空欄で見せる。
       reading: w.reading && w.reading !== "—" ? w.reading : "",

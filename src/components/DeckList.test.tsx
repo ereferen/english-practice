@@ -192,7 +192,7 @@ describe("DeckList 単語を追加（issue #178）", () => {
     await user.click(screen.getByRole("button", { name: "単語を追加" }));
     await user.type(
       screen.getByRole("textbox"),
-      "chill out, 落ち着く\ncommuted yesterday",
+      "chill out, 落ち着く\n, 意味だけ",
     );
     await user.click(screen.getByRole("button", { name: "追加する" }));
 
@@ -202,7 +202,7 @@ describe("DeckList 単語を追加（issue #178）", () => {
     const list = screen.getByTestId("add-skipped-lines");
     expect(list.textContent).toContain("2行目");
     expect(list.textContent).toContain(
-      "語と意味をカンマ（またはタブ）で区切ってください",
+      "語を入力してください（意味は後からでも入れられます）",
     );
     const saved = saveUserDeck.mock.calls[0][0];
     expect(saved.deck.lessons[0].words).toHaveLength(1);
@@ -249,7 +249,33 @@ describe("DeckList 単語を追加（issue #178）", () => {
     ).toBe("しなやかな、回復力のある");
   });
 
-  it("区切りの無い入力はエラーを出し、保存しない", async () => {
+  // Issue #333: 意味が分からない語は語だけで追加できる（「意味未設定」で保存）。
+  it("語だけでも追加でき、意味は未設定で保存される", async () => {
+    const { decks } = await loadBundledDecks();
+    const saveUserDeck = vi.fn().mockResolvedValue(undefined);
+    const storage = { saveUserDeck } as unknown as StorageProvider;
+
+    render(
+      <DeckList
+        state={makeState([decks[0].deck])}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "単語を追加" }));
+    await user.type(screen.getByRole("textbox"), "gibberish");
+    await user.click(screen.getByRole("button", { name: "追加する" }));
+
+    const saved = saveUserDeck.mock.calls[0][0];
+    const words = saved.deck.lessons[0].words;
+    expect(words).toHaveLength(1);
+    expect(words[0].term).toBe("gibberish");
+    expect(words[0].meaning).toBe("意味未設定");
+  });
+
+  it("語が空の行はエラーを出し、保存しない", async () => {
     const { decks } = await loadBundledDecks();
     const saveUserDeck = vi.fn();
     const storage = { saveUserDeck } as unknown as StorageProvider;
@@ -264,7 +290,7 @@ describe("DeckList 単語を追加（issue #178）", () => {
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "単語を追加" }));
-    await user.type(screen.getByRole("textbox"), "commute");
+    await user.type(screen.getByRole("textbox"), ", 意味だけ");
     await user.click(screen.getByRole("button", { name: "追加する" }));
 
     expect(saveUserDeck).not.toHaveBeenCalled();
