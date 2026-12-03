@@ -3,7 +3,7 @@
 - タスク: #288
 - 作成日: 2026-11-29
 - 作成者: agent
-- ステータス: **Proposed**（オーナー判断待ち。実装PRはこの判断後に作る）
+- ステータス: **Proposed**（オーナー判断待ち）→ 判断材料として実装PR（draft・`feat/issue-288-zod4-migration`）を用意済み。オーナーが「2: 移行する」を選べばそのままマージ、「据え置く」ならclose。
 - 関連Issue: #288（zod 3.25.76 の GHSA-mrhx-c7xc-m3w5）, PR #318（依存を変えない緩和策）
 - 関連文書: `docs/design/adr-001-tech-stack-and-architecture.md`
 

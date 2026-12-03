@@ -795,20 +795,23 @@ describe("load sample fixtures", () => {
 
       // Message must identify the violating field and reason for each violation
       // 1. level: not one of the allowed enum values
+      // (zod 3: "Invalid enum value", zod 4: "Invalid option: expected one of ...")
       expect(err.message).toContain("level");
-      expect(err.message).toContain("Invalid enum value");
+      expect(err.message).toMatch(/invalid (enum value|option)/i);
 
       // 2. empty term (less than min 1 character)
       expect(err.message).toContain("term");
       expect(err.message).toContain("1 character");
 
       // 3. missing required 'examples'
+      // (zod 3: "Required", zod 4: "Invalid input: expected array, received undefined")
       expect(err.message).toContain("examples");
-      expect(err.message).toContain("Required");
+      expect(err.message).toMatch(/(required|expected array)/i);
 
       // 4. choices too short (not exactly 4 elements)
+      // (zod 3: "exactly 4 element(s)", zod 4: "expected array to have exactly 4 items")
       expect(err.message).toContain("choices");
-      expect(err.message).toContain("4 element");
+      expect(err.message).toMatch(/4 (element|item)/i);
 
       // All 4 violations should be reported together
       expect(err.issues.length).toBeGreaterThanOrEqual(4);
