@@ -36,7 +36,7 @@ import {
   normalizeTermKey,
 } from "../domain/conversationExtract";
 import { diffWords } from "../domain/wordDiff";
-import { MIN_QUIZ_WORDS } from "../content/loader";
+import { MIN_QUIZ_WORDS, containsJapanese } from "../content/loader";
 import {
   HintFormatError,
   applyHint,
@@ -196,6 +196,9 @@ export default function ConversationScreen({
   // Issue #240: 失敗理由だけでなく、LLM の生の返答も「詳しく」に残す
   const [hintErrorDetails, setHintErrorDetails] = useState<string | null>(null);
   const hintControllerRef = useRef<AbortController | null>(null);
+  // Issue #343: 日本語のまま送ろうとした入力を保持し、送信前に英語へ
+  // 言い直す導線を出す（aki は詰まると日本語が出る）。
+  const [japaneseDraft, setJapaneseDraft] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Issue #301: 抽出パネルは会話領域の末尾に描画されるため、スマホでは
   // 開いた瞬間に画面外（下）に隠れて「押しても何も起きない」ように見えた。
@@ -412,6 +415,27 @@ export default function ConversationScreen({
     [input, providers, messages, needsConfig, topic],
   );
 
+  // Issue #343: 日本語を含む入力をそのまま LLM に渡していた。送る前に気づける
+  // ようにし、「このまま送る」を選ばない限りは送らない（英語で言い直す猶予）。
+  const submitMessage = useCallback(() => {
+    const text = input.trim();
+    if (!text) return;
+    if (containsJapanese(text)) {
+      setJapaneseDraft(text);
+      return;
+    }
+    setJapaneseDraft(null);
+    void sendMessage();
+  }, [input, sendMessage]);
+
+  const sendJapaneseAnyway = () => {
+    if (!japaneseDraft) return;
+    const text = japaneseDraft;
+    setJapaneseDraft(null);
+    setInput("");
+    void sendMessage(text);
+  };
+
   /**
    * Issue #147: 話題ボタン。空ログなら相手に振ってもらう最初のひと言を送り、
    * 会話中なら「話題を変えたい」と伝える。設定未完了のときは送らずに話題だけ
@@ -479,7 +503,7 @@ export default function ConversationScreen({
       // ブラウザがフォーカスを外してしまい、毎回クリックし直す羽目になる。
       // 入力欄は有効のまま残し、送信の多重実行だけをここで止める。
       if (loading) return;
-      sendMessage();
+      submitMessage();
     } else if (e.key === "Escape") {
       setInput("");
     }
@@ -643,6 +667,7 @@ export default function ConversationScreen({
   const useHint = (hint: string) => {
     setInput((prev) => applyHint(prev, hint));
     setHints([]);
+    setJapaneseDraft(null);
     inputRef.current?.focus();
   };
 
@@ -1687,6 +1712,47 @@ export default function ConversationScreen({
         )}
       </div>
 
+      {/* Issue #343: 日本語のまま送ろうとしたときの歯止め。送信は止めたまま
+          「英語で言い直す」か「このまま送る」を本人に選ばせる。 */}
+      {japaneseDraft && (
+        <div className={styles.japaneseWarning} role="status" data-testid="japanese-warning">
+          <span className={styles.japaneseWarningText}>
+            日本語が入っています。英語で送る？ 言い方が分からなければヒントを使えます。
+          </span>
+          <button
+            type="button"
+            className={styles.hintChip}
+            onClick={() => {
+              setInput("I'm not sure how to answer that. Can you say it another way?");
+              setJapaneseDraft(null);
+              inputRef.current?.focus();
+            }}
+            title="クリックで入力欄に入力"
+          >
+            <span className={styles.hintChipArrow} aria-hidden="true">
+              ↵
+            </span>
+            こう言えます: I'm not sure how to answer that.
+          </button>
+          <div className={styles.japaneseWarningActions}>
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setJapaneseDraft(null);
+                void handleHint();
+              }}
+              disabled={hintsLoading || providers.length === 0 || needsConfig}
+            >
+              💡 ヒントを見る
+            </button>
+            <button type="button" className="ghost" onClick={sendJapaneseAnyway}>
+              このまま送る
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Input */}
       <div className={styles.inputBar}>
         {/* Issue #169: Shift+Enter 改行がショートカット一覧に載っていたのに
@@ -1696,7 +1762,10 @@ export default function ConversationScreen({
           ref={inputRef}
           rows={1}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            if (japaneseDraft) setJapaneseDraft(null);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={
             needsConfig
@@ -1713,7 +1782,7 @@ export default function ConversationScreen({
         ) : (
           <button
             className={`primary ${styles.sendButton}`}
-            onClick={() => sendMessage()}
+            onClick={() => submitMessage()}
             disabled={!input.trim() || providers.length === 0 || needsConfig}
             title={
               needsConfig

@@ -1547,3 +1547,76 @@ describe("ConversationScreen (issue #324 文法訂正カードの差分)", () =>
     expect(checkbox.checked).toBe(false);
   });
 });
+
+describe("ConversationScreen (issue #343 日本語のまま送信)", () => {
+  const convo: ConversationRecord = {
+    id: CONVERSATION_RECORD_ID,
+    messages: [
+      {
+        id: "m1",
+        role: "assistant",
+        content: "Nice! What part are you at right now?",
+        createdAt: "2026-12-03T12:00:00.000Z",
+      },
+    ],
+    draft: "",
+    updatedAt: "2026-12-03T12:00:01.000Z",
+  };
+
+  it("日本語を含む入力は送らず、英語の候補と「このまま送る」を出し、選んだら送る", async () => {
+    requestLlmChatMock.mockResolvedValue({ content: "Sure, take your time!" });
+    const { storage } = makeStorage(convo, true);
+    const user = userEvent.setup();
+
+    render(
+      <ConversationScreen
+        state={makeState()}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+
+    const textbox = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
+    await waitFor(() => expect(textbox).not.toBeDisabled());
+    await user.type(textbox, "ちょっと待って、今の返し方わからない");
+    await user.click(screen.getByRole("button", { name: "送信" }));
+
+    const warning = await screen.findByTestId("japanese-warning");
+    expect(warning.textContent).toContain("日本語が入っています");
+    // 送信前に止まるので、日本語が相手に渡らない
+    expect(requestLlmChatMock).not.toHaveBeenCalled();
+
+    // 英語の候補は入力欄に入るだけで、勝手に送らない
+    await user.click(screen.getByRole("button", { name: /こう言えます/ }));
+    expect(textbox.value).toContain("I'm not sure how to answer that.");
+    expect(requestLlmChatMock).not.toHaveBeenCalled();
+
+    // 「このまま送る」を選んだときだけ送られる
+    await user.type(textbox, "ちょっと待って");
+    await user.click(screen.getByRole("button", { name: "送信" }));
+    await user.click(await screen.findByRole("button", { name: "このまま送る" }));
+    await waitFor(() => expect(requestLlmChatMock).toHaveBeenCalled());
+  });
+
+  it("英語だけの入力は今までどおり即送信する", async () => {
+    requestLlmChatMock.mockResolvedValue({ content: "Got it!" });
+    const { storage } = makeStorage(convo, true);
+    const user = userEvent.setup();
+
+    render(
+      <ConversationScreen
+        state={makeState()}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+
+    const textbox = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
+    await waitFor(() => expect(textbox).not.toBeDisabled());
+    await user.type(textbox, "I am at the final boss.");
+    await user.click(screen.getByRole("button", { name: "送信" }));
+
+    expect(screen.queryByTestId("japanese-warning")).toBeNull();
+    await waitFor(() => expect(requestLlmChatMock).toHaveBeenCalled());
+  });
+});
