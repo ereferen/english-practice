@@ -810,6 +810,43 @@
   white-space: nowrap;
 }
 
+/* Issue #343: 日本語のまま送ろうとしたときの歯止め。会話の流れを切らないよう
+   入力欄の直上に、注意・英語の候補・「このまま送る」をまとめて置く。 */
+.japaneseWarning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border-gold);
+  background: color-mix(
+    in srgb,
+    var(--color-accent-gold) 10%,
+    var(--color-surface-inset)
+  );
+  font-size: 0.85rem;
+}
+
+.japaneseWarningText {
+  flex: 1 1 100%;
+  color: var(--color-text-parchment);
+}
+
+.japaneseWarningActions {
+  display: flex;
+  flex: 1 1 100%;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+@media (max-width: 48rem) {
+  .japaneseWarningActions button {
+    min-height: var(--tap-min);
+  }
+}
+
 /* Issue #151: 抽出デッキのレベル選択 */
 .levelPicker {
   display: flex;
