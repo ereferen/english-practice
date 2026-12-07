@@ -79,6 +79,13 @@ describe("Dashboard (issue #299 会話を学習の記録に数える)", () => {
     expect(card.textContent).toContain("1 セッション / 2 往復");
   });
 
+  it("回答0回でも学習日に数える理由を「回答に数えません」と書く（#341）", async () => {
+    renderDashboard(makeStorage([convo]));
+
+    const note = await screen.findByTestId("dashboard-answer-note");
+    expect(note.textContent).toContain("会話 2 往復は回答に数えません");
+  });
+
   it("最近のセッションに会話を話題つきで並べる", async () => {
     renderDashboard(makeStorage([convo]));
 
