@@ -17,10 +17,14 @@ interface Props {
   fromDeck?: string | null;
   canSpeak: boolean;
   addState: WordAddState;
+  /** Issue #344: 追加先のデッキ名（追加直後に「どこへ入ったか」を示す） */
+  addDeckTitle?: string | null;
   addError?: string | null;
   addDisabledReason?: string | null;
   onSpeak: () => void;
   onAdd: () => void;
+  /** Issue #344: 追加先のデッキを開く（未指定ならリンクを出さない） */
+  onOpenDeck?: () => void;
   onClose: () => void;
 }
 
@@ -38,10 +42,12 @@ export default function WordPopover({
   fromDeck,
   canSpeak,
   addState,
+  addDeckTitle,
   addError,
   addDisabledReason,
   onSpeak,
   onAdd,
+  onOpenDeck,
   onClose,
 }: Props) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -166,6 +172,23 @@ export default function WordPopover({
               <span className={styles.hint}>{addDisabledReason}</span>
             )}
           </div>
+          {/* Issue #344: 追加直後にどのデッキへ入ったかを示す。デッキ名が
+              分からないとき（保存前・外部から開いた場合）は黙って出さない。 */}
+          {addState !== "idle" && addDeckTitle && (
+            <p className={styles.addedNote} role="status" data-testid="word-popover-added-note">
+              📚 「{addDeckTitle}」に追加しました
+              {onOpenDeck && (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={onOpenDeck}
+                  data-testid="word-popover-open-deck"
+                >
+                  デッキを見る
+                </button>
+              )}
+            </p>
+          )}
           {addError && <p className={styles.error}>{addError}</p>}
         </>
       )}

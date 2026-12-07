@@ -71,6 +71,22 @@
   color: var(--color-text-dim);
 }
 
+/* Issue #344: 追加先デッキ名と「デッキを見る」リンク */
+.addedNote {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-accent-gold);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.addedNote button {
+  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+}
+
 /* Issue #290: 見出し語とタップ語がずれたときの併記 */
 .tappedNote {
   margin: 0.3rem 0 0;

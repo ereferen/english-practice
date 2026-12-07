@@ -62,3 +62,45 @@ describe("WordPopover (#323)", () => {
     expect(screen.getByTestId("word-popover")).toHaveTextContent("Elden");
   });
 });
+
+describe("WordPopover (#344)", () => {
+  it("追加直後はデッキ名と「デッキを見る」を出す", () => {
+    const onOpenDeck = vi.fn();
+    render(
+      <WordPopover
+        term="punctual"
+        status="ready"
+        meaning={meaning("punctual")}
+        error={null}
+        canSpeak={false}
+        addState="saved"
+        addDeckTitle="会話から抽出"
+        onSpeak={vi.fn()}
+        onAdd={vi.fn()}
+        onOpenDeck={onOpenDeck}
+        onClose={vi.fn()}
+      />,
+    );
+    const note = screen.getByTestId("word-popover-added-note");
+    expect(note).toHaveTextContent("会話から抽出");
+    screen.getByRole("button", { name: "デッキを見る" }).click();
+    expect(onOpenDeck).toHaveBeenCalledTimes(1);
+  });
+
+  it("デッキ名が無ければ追加先の注記を出さない", () => {
+    render(
+      <WordPopover
+        term="punctual"
+        status="ready"
+        meaning={meaning("punctual")}
+        error={null}
+        canSpeak={false}
+        addState="idle"
+        onSpeak={vi.fn()}
+        onAdd={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId("word-popover-added-note")).toBeNull();
+  });
+});
