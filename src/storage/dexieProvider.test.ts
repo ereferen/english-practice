@@ -278,4 +278,27 @@ describe("backup API key redaction (issue #180)", () => {
     expect((await storage.loadSettings()).llmApiKey).toBe("from-backup");
     await db.settings.clear();
   });
+
+  // Issue #342: 設定画面のアンマウント時保存は await されないため、直後に
+  // ホームが loadSettings() すると 1 世代前の目標値を読んでいた。
+  it("loadSettings は未完了の saveSettings を待って最新値を返す", async () => {
+    await db.settings.clear();
+    await storage.saveSettings({ dailyGoalWords: 10 });
+    void storage.saveSettings({ dailyGoalWords: 25 }); // 画面離脱時と同じく await しない
+    expect((await storage.loadSettings()).dailyGoalWords).toBe(25);
+    await db.settings.clear();
+  });
+
+  it("連続した saveSettings が互いを上書きしない（直列化）", async () => {
+    await db.settings.clear();
+    await storage.saveSettings({ dailyGoalWords: 10, selfImproveEnabled: false });
+    await Promise.all([
+      storage.saveSettings({ dailyGoalWords: 25 }),
+      storage.saveSettings({ selfImproveEnabled: true }),
+    ]);
+    const s = await storage.loadSettings();
+    expect(s.dailyGoalWords).toBe(25);
+    expect(s.selfImproveEnabled).toBe(true);
+    await db.settings.clear();
+  });
 });

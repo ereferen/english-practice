@@ -21,7 +21,15 @@ import {
 } from "./types";
 
 export class DexieStorageProvider implements StorageProvider {
-  async loadSettings(): Promise<Settings> {
+  /**
+   * Issue #342: saveSettings() は「読み → 書き」の2段で、呼び出し側が await
+   * しない保存（Settings のアンマウント時など）は次画面の loadSettings() と
+   * 競合する。保存が終わる前にホームが読むと 1 世代前の目標値が表示される。
+   * 書き込みを直列化し、読み取りは滞留中の書き込み完了を待つ。
+   */
+  private settingsQueue: Promise<void> = Promise.resolve();
+
+  private async readSettings(): Promise<Settings> {
     const row = await db.settings.get(1);
     // 既存行に後から追加したキー（フォールバック設定など）が無い場合は
     // デフォルトで補完する
@@ -30,11 +38,21 @@ export class DexieStorageProvider implements StorageProvider {
       : DEFAULT_SETTINGS;
   }
 
-  async saveSettings(settings: Partial<Settings>): Promise<void> {
-    const current = await this.loadSettings();
-    await db.settings.put({ ...current, ...settings, id: 1 } as Settings & {
-      id: number;
+  async loadSettings(): Promise<Settings> {
+    await this.settingsQueue;
+    return this.readSettings();
+  }
+
+  saveSettings(settings: Partial<Settings>): Promise<void> {
+    const write = this.settingsQueue.then(async () => {
+      const current = await this.readSettings();
+      await db.settings.put({ ...current, ...settings, id: 1 } as Settings & {
+        id: number;
+      });
     });
+    // 失敗しても後続の保存・読み取りを止めない（呼び出し側へは write で伝える）
+    this.settingsQueue = write.catch(() => {});
+    return write;
   }
 
   async loadReview(
