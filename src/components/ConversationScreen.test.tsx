@@ -1183,10 +1183,11 @@ describe("ConversationScreen (issue #245 会話中に語を引く)", () => {
       true,
     );
     const state = { ...makeState(), decks } as unknown as AppState;
+    const dispatch = vi.fn();
     render(
-      <ConversationScreen state={state} dispatch={vi.fn()} storage={storage} />,
+      <ConversationScreen state={state} dispatch={dispatch} storage={storage} />,
     );
-    return { storage };
+    return { storage, dispatch };
   }
 
   it("相手メッセージの語がボタンになり、タップで意味を引いてデッキに追加できる", async () => {
@@ -1194,10 +1195,8 @@ describe("ConversationScreen (issue #245 会話中に語を引く)", () => {
       content:
         '{"term":"playstyle","reading":"pleɪ-staɪl","meaning":"立ち回り・プレイの型","example":"My playstyle is aggressive.","exampleJa":"私の立ち回りは攻撃的です。","partOfSpeech":"noun"}',
     });
-    const { storage } = renderWithPartnerLine();
+    const { storage, dispatch } = renderWithPartnerLine();
     const user = userEvent.setup();
-
-    // 本文は語単位に分割されるが、連結すると元の文に戻る
     await waitFor(() => expect(bubbleByText(PARTNER_LINE)).toBeTruthy());
 
     await user.click(await screen.findByTestId("lookup-word-playstyle"));
@@ -1230,6 +1229,15 @@ describe("ConversationScreen (issue #245 会話中に語を引く)", () => {
     expect(
       await screen.findByRole("button", { name: "✓ デッキに追加しました" }),
     ).toBeTruthy();
+
+    // Issue #344: 追加直後に「どのデッキに入ったか」と、そこへ行く導線を出す
+    const note = await screen.findByTestId("word-popover-added-note");
+    expect(note).toHaveTextContent("会話から抽出");
+    await user.click(screen.getByRole("button", { name: "デッキを見る" }));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "go",
+      screen: { name: "deckHome", deckId: "conversation-extract" },
+    });
   });
 
   it("既存デッキにある語は LLM を呼ばずに意味を出す", async () => {

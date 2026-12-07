@@ -87,6 +87,9 @@ interface WordLookupState {
   /** 既存デッキで見つかった場合のデッキ名 */
   fromDeck: string | null;
   addState: WordAddState;
+  /** Issue #344: 直前に追加したデッキ（パネルに「どこへ入ったか」を出す） */
+  addDeckTitle: string | null;
+  addDeckId: string | null;
   addError: string | null;
 }
 
@@ -775,6 +778,8 @@ export default function ConversationScreen({
         sentence: msg.content,
         errorDetails: null,
         addState: "idle" as WordAddState,
+        addDeckTitle: null,
+        addDeckId: null,
         addError: null,
       };
 
@@ -927,6 +932,9 @@ export default function ConversationScreen({
           ? {
               ...cur,
               addState: alreadyThere ? "exists" : "saved",
+              // Issue #344: 追加先をパネルに出す（初回追加で「どこへ入ったか」不明だった）
+              addDeckTitle: parsed.data.title,
+              addDeckId: parsed.data.deckId,
               addError: null,
             }
           : cur,
@@ -1223,7 +1231,21 @@ export default function ConversationScreen({
                   fromDeck={wordLookup.fromDeck}
                   canSpeak={speechAvail === "ready"}
                   addState={wordLookup.addState}
+                  addDeckTitle={wordLookup.addDeckTitle}
                   addError={wordLookup.addError}
+                  onOpenDeck={
+                    wordLookup.addDeckId
+                      ? () => {
+                          const deckId = wordLookup.addDeckId;
+                          if (!deckId) return;
+                          closeWordLookup();
+                          dispatch({
+                            type: "go",
+                            screen: { name: "deckHome", deckId },
+                          });
+                        }
+                      : undefined
+                  }
                   onSpeak={() => {
                     speak(
                       wordLookup.meaning?.term || wordLookup.word,
