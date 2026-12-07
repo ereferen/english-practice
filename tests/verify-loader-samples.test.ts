@@ -86,28 +86,31 @@ describe("=== VERIFICATION: Invalid sample — Zod layer (layer=1) ===", () => {
 
   it("reports invalid enum for level (expected 'beginner' | 'intermediate' | 'advanced', got 'unknown')", () => {
     const hasLevelIssue = error.issues.some(
-      (i) => i.startsWith("level") && i.includes("Invalid enum value"),
+      // Message wording differs between zod 3 ("Invalid enum value") and
+      // zod 4 ("Invalid option: expected one of ..."), so assert on the path
+      // plus a version-tolerant reason.
+      (i) => i.startsWith("level") && /invalid (enum value|option)/i.test(i),
     );
     expect(hasLevelIssue).toBe(true);
   });
 
   it("reports empty term at lessons.0.words.0.term", () => {
     const hasEmptyTerm = error.issues.some(
-      (i) => i.startsWith("lessons.0.words.0.term") && i.includes("at least 1 character"),
+      (i) => i.startsWith("lessons.0.words.0.term") && /1 character/i.test(i),
     );
     expect(hasEmptyTerm).toBe(true);
   });
 
   it("reports missing examples at lessons.0.words.1.examples", () => {
     const hasMissingExamples = error.issues.some(
-      (i) => i.startsWith("lessons.0.words.1.examples") && i.includes("Required"),
+      (i) => i.startsWith("lessons.0.words.1.examples") && /(required|expected array)/i.test(i),
     );
     expect(hasMissingExamples).toBe(true);
   });
 
   it("reports quiz with insufficient choices (3 instead of 4) at lessons.0.quizzes.0.choices", () => {
     const hasChoiceCountIssue = error.issues.some(
-      (i) => i.startsWith("lessons.0.quizzes.0.choices") && i.includes("exactly 4 element(s)"),
+      (i) => i.startsWith("lessons.0.quizzes.0.choices") && /4 (element|item)/i.test(i),
     );
     expect(hasChoiceCountIssue).toBe(true);
   });
