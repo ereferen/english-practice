@@ -25,6 +25,9 @@ export default function Home({ state, dispatch, storage }: Props) {
   const [todayAnswered, setTodayAnswered] = useState(0);
   const [goal, setGoal] = useState(10);
   const [streak, setStreak] = useState(0);
+  // Issue #341: 会話だけした日に「達成率0% / 連続学習日1日」が説明なく並んでいた。
+  // 今日の会話の往復数を出し、回答数には含まれないことを同じカードで言う。
+  const [todayConversationTurns, setTodayConversationTurns] = useState(0);
   // issue #20: 未承認の改善提案数（Self-Improve有効時のみバッジ表示）
   const [pendingProposals, setPendingProposals] = useState(0);
 
@@ -69,6 +72,11 @@ export default function Home({ state, dispatch, storage }: Props) {
           .sort((a, b) => b.count - a.count),
       );
       setTodayAnswered(count);
+      setTodayConversationTurns(
+        conversations
+          .filter((c) => c.updatedAt.slice(0, 10) === today)
+          .reduce((sum, c) => sum + c.turns, 0),
+      );
       setGoal(settings.dailyGoalWords);
       // Issue #308: ダッシュボードと同じ計算（streakDays）を使い、同じラベルで
       // 違う数字が出ないようにする。
@@ -171,6 +179,16 @@ export default function Home({ state, dispatch, storage }: Props) {
             <div className={styles.statCaption}>
               今日 {summary.todayAnswered} / 目標 {summary.dailyGoalWords} 回答
             </div>
+            {/* Issue #341: 会話は「学習日」に入るが「回答」には入らない。0% と
+                連続学習日が並ぶ理由を、同じカードの中で言い切る。 */}
+            {todayConversationTurns > 0 && (
+              <div
+                className={styles.statCaption}
+                data-testid="home-conversation-note"
+              >
+                会話 {todayConversationTurns} 往復は回答に数えません
+              </div>
+            )}
           </div>
           <div>
             <div className="badge">連続学習日</div>

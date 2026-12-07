@@ -435,6 +435,15 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
             <div className={styles.statNote}>
               {weekStudyDays} 日学習（今日を含む7日間）
             </div>
+            {/* Issue #341: 回答0回なのに「1日学習」と出る理由を同じブロックで言う。 */}
+            {convWeekTurns > 0 && (
+              <div
+                className={styles.statNote}
+                data-testid="dashboard-answer-note"
+              >
+                会話 {convWeekTurns} 往復は回答に数えません
+              </div>
+            )}
           </div>
         </div>
       </div>
