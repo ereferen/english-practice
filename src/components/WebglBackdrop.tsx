@@ -109,9 +109,15 @@ void main() {
   float litSide = mix(0.25, 1.0, smoothstep(0.15, 0.95, uv.x));
   col += vec3(0.55, 0.72, 1.0) * rim * 0.30 * litSide;
 
-  float hNear = ridge(uv + par * 1.9, 9.1, 4.5, 0.10);
-  float nearBand = smoothstep(hNear + 0.004, hNear - 0.004, uv.y);
-  col = mix(col, vec3(0.016, 0.024, 0.040), nearBand);
+  // 近景はピントを外す: 輪郭を5タップ平均して輪郭をぼかす（簡易DoF）
+  float nb = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float o = (float(i) - 2.0) * 0.007;
+    float hn = ridge(uv + par * 1.9 + vec2(0.0, o), 9.1 + float(i) * 0.41, 4.5, 0.10);
+    nb += smoothstep(hn + 0.007, hn - 0.007, uv.y + o * 0.45);
+  }
+  nb /= 5.0;
+  col = mix(col, vec3(0.016, 0.024, 0.040), nb);
 
   // --- 霧（手前ほど濃く、ゆっくり流れる） ---
   float fogA = fbm(vec2(uv.x * 2.1 + t * 0.030, uv.y * 2.4 - t * 0.010));
