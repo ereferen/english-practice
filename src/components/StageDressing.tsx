@@ -80,7 +80,7 @@ function moteStyle(m: Mote): CSSProperties {
   } as CSSProperties;
 }
 
-export default function StageDressing() {
+export default function StageDressing({ hd2d = false }: { hd2d?: boolean }) {
   // HD-2D: ポインタ位置で層をわずかにずらす（カメラのパンの代わり）。
   // reduced-motion では何もしない。値は CSS 変数に置くだけで再描画しない。
   useEffect(() => {
@@ -107,28 +107,32 @@ export default function StageDressing() {
 
   return (
     <>
-      {/* HD-2D: 空・月・光条（最奥） */}
-      <div aria-hidden="true" className={styles.hdSky} />
-      <div aria-hidden="true" className={styles.hdMoon} />
-      <div aria-hidden="true" className={styles.hdShafts} />
-      {/* HD-2D: 3層の稜線（遠→近）。近景ほど強くぼかして被写界深度を出す */}
-      <div
-        aria-hidden="true"
-        className={styles.hdRidgeFar}
-        style={{ backgroundImage: ridgeFarUrl }}
-      />
-      <div
-        aria-hidden="true"
-        className={styles.hdRidgeMid}
-        style={{ backgroundImage: ridgeMidUrl }}
-      />
-      <div
-        aria-hidden="true"
-        className={styles.hdRidgeNear}
-        style={{ backgroundImage: ridgeNearUrl }}
-      />
-      {/* HD-2D: 手前の靄（ボケ） */}
-      <div aria-hidden="true" className={styles.hdHaze} />
+      {/* HD-2D: 空・月・光条（最奥）。WebGL版が有効なときはそちらに任せる */}
+      {!hd2d && (
+        <>
+          <div aria-hidden="true" className={styles.hdSky} />
+          <div aria-hidden="true" className={styles.hdMoon} />
+          <div aria-hidden="true" className={styles.hdShafts} />
+          {/* HD-2D: 3層の稜線（遠→近）。近景ほど強くぼかして被写界深度を出す */}
+          <div
+            aria-hidden="true"
+            className={styles.hdRidgeFar}
+            style={{ backgroundImage: ridgeFarUrl }}
+          />
+          <div
+            aria-hidden="true"
+            className={styles.hdRidgeMid}
+            style={{ backgroundImage: ridgeMidUrl }}
+          />
+          <div
+            aria-hidden="true"
+            className={styles.hdRidgeNear}
+            style={{ backgroundImage: ridgeNearUrl }}
+          />
+          {/* HD-2D: 手前の靄（ボケ） */}
+          <div aria-hidden="true" className={styles.hdHaze} />
+        </>
+      )}
       <div
         aria-hidden="true"
         className={styles.mountains}

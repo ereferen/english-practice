@@ -23,6 +23,11 @@ import ConversationScreen from "./components/ConversationScreen";
 import Settings from "./components/Settings";
 import ShortcutHelp from "./components/ShortcutHelp";
 import StageDressing from "./components/StageDressing";
+import WebglBackdrop, {
+  disableHd2d,
+  hd2dEnabled,
+  syncHd2dFromUrl,
+} from "./components/WebglBackdrop";
 import EndpointRibbon from "./components/EndpointRibbon";
 import SetupWizard from "./components/SetupWizard";
 import { useKeyboardShortcuts } from "./app/useKeyboardShortcuts";
@@ -43,6 +48,12 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
+  // HD-2D (α): WebGL 背景。既定は無効（CSS版のまま）。`?hd2d=webgl` で有効化し、
+  // 画面左下の α バッジでいつでも CSS 版へ戻せる。
+  const [webglBg, setWebglBg] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return syncHd2dFromUrl() || hd2dEnabled();
+  });
   // Issue #281: 設定の保存（初回ウィザードの「接続テストして保存」など）で画面名が
   // 変わらないケースでも、警告リボンが保存済み設定を読み直せるようにする。
   const [settingsRevision, setSettingsRevision] = useState(0);
@@ -329,8 +340,10 @@ export default function App() {
       <a className="skip-link" href="#main-content">
         メインコンテンツへスキップ
       </a>
+      {/* HD-2D (α): WebGL 背景。失敗したら CSS 背景へ自動で戻る */}
+      {webglBg && <WebglBackdrop onFail={() => setWebglBg(false)} />}
       {/* Issue #84: gutter life (mountains + walking traveler) */}
-      <StageDressing />
+      <StageDressing hd2d={webglBg} />
       {/* Issue #121: エンドポイント未設定/未検証の間は全画面に常設警告リボン */}
       <EndpointRibbon
         storage={storage}
@@ -378,6 +391,21 @@ export default function App() {
       >
         ? ショートカット
       </button>
+      {/* HD-2D (α): 有効時だけ出る「元に戻す」ボタン。押すと CSS 背景へ戻る。 */}
+      {webglBg && (
+        <button
+          type="button"
+          className={`ghost ${styles.alphaBadge}`}
+          onClick={() => {
+            disableHd2d();
+            setWebglBg(false);
+          }}
+          title="WebGL背景（α）を終了して標準の背景に戻す"
+          data-testid="hd2d-alpha-off"
+        >
+          HD-2D α を終了
+        </button>
+      )}
     </>
   );
 }

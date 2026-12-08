@@ -1,0 +1,10 @@
+/* HD-2D (α): WebGL の背景キャンバス。UI の下、CSS 背景の上。 */
+.canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  display: block;
+}
