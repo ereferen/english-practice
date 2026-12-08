@@ -122,6 +122,30 @@ describe("useConversationSession (issue #287)", () => {
     expect(storage.saveConversationSession).not.toHaveBeenCalled();
   });
 
+  it("送信に失敗した発言だけのログは退避しない（#354）", async () => {
+    const storage = makeStorage({});
+    const { result } = renderHook(() => useHarness(storage));
+    await settle(storage);
+
+    act(() => {
+      result.current.setMessages([
+        { ...message("m1", "user", "never reached the server"), failed: true },
+      ]);
+    });
+
+    let archived = true;
+    await act(async () => {
+      archived = result.current.archiveCurrentSession();
+    });
+
+    // 0往復 = 会話ではない。失敗発言を往復に数えて枠を食わない。
+    expect(archived).toBe(false);
+    expect(storage.saveConversationSession).not.toHaveBeenCalled();
+    expect(storage.deleteConversationSession).toHaveBeenCalledWith(
+      result.current.sessionId,
+    );
+  });
+
   it("1往復以上あればセッションとして退避する（#248）", async () => {
     const storage = makeStorage({});
     const { result } = renderHook(() => useHarness(storage));

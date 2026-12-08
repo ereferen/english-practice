@@ -15,16 +15,21 @@ import {
 /**
  * Issue #245: 相手メッセージは語ごとにボタン分割されるため、本文全体は
  * 単一のテキストノードでなくなる。本文の一致はバブル要素の textContent で見る。
+ * Issue #351: 吹き出し内に読み上げアイコン（🔊/🔇）が入るので、本文比較では落とす。
  */
+function bubbleText(el: HTMLElement): string {
+  return (el.textContent ?? "").replace(/[🔊🔇]/gu, "").trim();
+}
+
 function bubbleByText(text: string): HTMLElement {
   const bubbles = Array.from(
     document.querySelectorAll<HTMLElement>(".chat-bubble-wrap .card"),
   );
-  const hit = bubbles.find((b) => (b.textContent ?? "").trim() === text);
+  const hit = bubbles.find((b) => bubbleText(b) === text);
   if (!hit) {
     throw new Error(
       `メッセージ本文が見つかりません: ${text}\n候補: ${JSON.stringify(
-        bubbles.map((b) => (b.textContent ?? "").trim()),
+        bubbles.map(bubbleText),
       )}`,
     );
   }
@@ -35,7 +40,7 @@ function bubbleByText(text: string): HTMLElement {
 function countBubblesByText(text: string): number {
   return Array.from(
     document.querySelectorAll<HTMLElement>(".chat-bubble-wrap .card"),
-  ).filter((b) => (b.textContent ?? "").trim() === text).length;
+  ).filter((b) => bubbleText(b) === text).length;
 }
 
 // Issue #147: 話題プリセットを押したときに「LLM へ何を送ったか」を検証したいので
@@ -1321,7 +1326,9 @@ describe("ConversationScreen (issue #245 会話中に語を引く)", () => {
       ".chat-bubble-wrap",
     ) as HTMLElement;
     const own = within(userBubble).getByTestId("speak-button");
-    expect(own.textContent).toContain("読み上げ");
+    // Issue #351: 読み上げは吹き出し内のアイコン。文字ラベルは出さない。
+    expect(own.getAttribute("aria-label")).toBe("読み上げ");
+    expect(own.textContent).not.toContain("読み上げ");
 
     // 相手の吹き出しのボタンも残っている（自分の分だけ増える）
     const assistantBubble = bubbleByText(PARTNER_LINE).closest(

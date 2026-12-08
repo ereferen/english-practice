@@ -55,7 +55,11 @@ function restoreNoticeText(topic: ConversationTopic | null): string {
  * これを保存すると一覧に「0往復 / (無題)」が並んで直近3枠を食っていた。
  */
 function hasUserTurn(messages: ChatMessage[]): boolean {
-  return messages.some((m) => m.role === "user");
+  // Issue #354: a send that failed is still kept in the log (issue #313) so the
+  // user can retry it, but it is not a turn. Counting it here saved a 0-往復
+  // "(無題)" session when the user switched topics right after a failure, which
+  // ate one of the 3 session slots and inflated the dashboard's session count.
+  return messages.some((m) => m.role === "user" && !m.failed);
 }
 
 interface UseConversationSessionOptions {

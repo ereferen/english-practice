@@ -170,6 +170,30 @@ describe("Dexie conversation sessions (issue #148)", () => {
     expect(list[0].preview).toBe("hello from f1");
   });
 
+  it("0往復（失敗した送信だけ）のセッションは一覧に出さず、枠も食わない（#354）", async () => {
+    await db.conversationSessions.clear();
+    await storage.saveConversationSession({
+      ...makeSession("empty", "2026-09-19T10:00:00.000Z"),
+      messages: [
+        {
+          id: "e1",
+          role: "user" as const,
+          content: "never reached the server",
+          createdAt: "2026-09-19T10:00:00.000Z",
+          failed: true,
+        },
+      ],
+    });
+    await storage.saveConversationSession(
+      makeSession("real", "2026-09-20T10:00:00.000Z"),
+    );
+
+    const list = await storage.listConversationSessions();
+    expect(list.map((s) => s.id)).toEqual(["real"]);
+    // 失敗発言だけの器は、次の保存時に掃除される（3枠を占め続けない）
+    expect(await storage.loadConversationSession("empty")).toBeUndefined();
+  });
+
   it("prunes the oldest session once the cap is exceeded", async () => {
     await db.conversationSessions.clear();
     await storage.saveConversationSession(
