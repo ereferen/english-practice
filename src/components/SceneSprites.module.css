@@ -1,0 +1,156 @@
+/* HD-2D スプライト層。すべて装飾・固定配置・UIの下。
+   月は右上なので、リムライトは右上方向に落とす。 */
+
+.sprite {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.9;
+  /* ドットを潰さない */
+  shape-rendering: crispEdges;
+  /* 月明かりのリムライト（右上）＋ごく淡い環境光 */
+  filter: drop-shadow(2px -1px 0 rgba(176, 212, 255, 0.45))
+    drop-shadow(0 0 6px rgba(120, 170, 220, 0.18));
+  transform: translate3d(
+    calc(var(--par-x, 0) * -18px),
+    calc(var(--par-y, 0) * -6px),
+    0
+  );
+  transition: transform 300ms ease-out;
+}
+
+/* 遠景: 小さく、淡く、ぼかす */
+.far1 {
+  left: 23%;
+  bottom: 25vh;
+  width: 18px;
+  height: 22px;
+  opacity: 0.45;
+  filter: blur(0.6px) drop-shadow(0 0 4px rgba(120, 170, 220, 0.2));
+  transform: translate3d(
+    calc(var(--par-x, 0) * -8px),
+    calc(var(--par-y, 0) * -3px),
+    0
+  );
+}
+
+.far2 {
+  left: 62%;
+  bottom: 24vh;
+  width: 16px;
+  height: 10px;
+  opacity: 0.4;
+  filter: blur(0.7px);
+  transform: translate3d(
+    calc(var(--par-x, 0) * -8px),
+    calc(var(--par-y, 0) * -3px),
+    0
+  );
+}
+
+/* 中景 */
+.mid1 {
+  left: 8%;
+  bottom: 16vh;
+  width: 26px;
+  height: 32px;
+  opacity: 0.7;
+  transform: translate3d(
+    calc(var(--par-x, 0) * -16px),
+    calc(var(--par-y, 0) * -6px),
+    0
+  );
+}
+
+.mid2 {
+  right: 14%;
+  bottom: 15vh;
+  width: 28px;
+  height: 16px;
+  opacity: 0.65;
+  transform: translate3d(
+    calc(var(--par-x, 0) * -16px),
+    calc(var(--par-y, 0) * -6px),
+    0
+  );
+}
+
+/* 中景: 道連れの旅人（既存の歩行スプライトとは別位置に置く） */
+.hero {
+  left: 44%;
+  bottom: 11vh;
+  width: 44px;
+  height: 51px;
+  opacity: 0.95;
+  animation: sprite-bob 3.4s steps(2, end) infinite;
+}
+
+.nearGrass {
+  left: 30%;
+  bottom: 7vh;
+  width: 42px;
+  height: 24px;
+  opacity: 0.55;
+  filter: blur(1.4px);
+  transform: translate3d(
+    calc(var(--par-x, 0) * -30px),
+    calc(var(--par-y, 0) * -10px),
+    0
+  );
+}
+
+/* 灯り（旅人の左手）。小さな発光体＋揺らぎ */
+.lantern {
+  position: absolute;
+  right: -3px;
+  bottom: 16px;
+  width: 6px;
+  height: 8px;
+  background: radial-gradient(circle at 50% 40%, #fff4cf, #f0b95c 55%, #a9741f 100%);
+  box-shadow:
+    0 0 10px 4px rgba(240, 185, 92, 0.55),
+    0 0 26px 10px rgba(240, 185, 92, 0.22);
+  animation: lantern-flicker 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes sprite-bob {
+  from {
+    transform: translate3d(
+        calc(var(--par-x, 0) * -22px),
+        calc(var(--par-y, 0) * -8px),
+        0
+      )
+      translateY(0);
+  }
+  to {
+    transform: translate3d(
+        calc(var(--par-x, 0) * -22px),
+        calc(var(--par-y, 0) * -8px),
+        0
+      )
+      translateY(-2px);
+  }
+}
+
+@keyframes lantern-flicker {
+  from {
+    opacity: 0.78;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* スマホでは背景が詰まるので出さない（従来の見た目を保つ） */
+@media (max-width: 1023.98px) {
+  .sprite {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .lantern {
+    animation: none;
+  }
+}
