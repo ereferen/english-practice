@@ -13,6 +13,7 @@
 import type { CSSProperties } from "react";
 import { useEffect } from "react";
 import travelerSheet from "../assets/traveler-sheet.png";
+import SceneSprites from "./SceneSprites";
 import styles from "./StageDressing.module.css";
 
 /* Nightfall palette rimlight silhouette (viewBox 400x120) */
@@ -145,6 +146,8 @@ export default function StageDressing({ hd2d = false }: { hd2d?: boolean }) {
       />
       {/* #97: time-of-day tone — one fixed veil gradient whose colour
           and alpha follow the --sky-* custom properties */}
+      {/* HD-2D: 8bit のキャラクターと小物（CSS版・WebGL版のどちらでも出す） */}
+      <SceneSprites />
       <div aria-hidden="true" className={styles.skyVeil} />
       {/* #93 ambient layers: star parallax, drifting mist, fireflies */}
       <div aria-hidden="true" className={styles.starsFar} />
