@@ -117,122 +117,228 @@ export default function Home({ state, dispatch, storage }: Props) {
     return state.decks.find((d) => d.deckId === top.deckId)?.title ?? null;
   })();
 
+  // デスクトップ用クエスト（すべて実データから算出。推測値は出さない）
+  const goalRate = dailyGoalRate(summary);
+  const quests = [
+    {
+      key: "review",
+      no: "01",
+      title: "期限切れの語を復習する",
+      text:
+        due > 0
+          ? `${topDeckTitle ? `最多は「${topDeckTitle}」。` : ""}${due} 語が期限切れです。`
+          : "今日の復習はありません。デッキを選んで新しい語へ。",
+      value: due > 0 ? `${due} 語` : "",
+      pct: due > 0 ? 0 : 100,
+      done: due === 0,
+      onClick: handleReviewShortcut,
+    },
+    {
+      key: "goal",
+      no: "02",
+      title: "今日の目標をこなす",
+      text: `今日 ${summary.todayAnswered} / 目標 ${summary.dailyGoalWords} 回答`,
+      value: `${summary.todayAnswered} / ${summary.dailyGoalWords}`,
+      pct: Math.min(100, goalRate * 100),
+      done: goalRate >= 1,
+      onClick: () => dispatch({ type: "go", screen: { name: "deckList" } }),
+    },
+    {
+      key: "talk",
+      no: "03",
+      title: "英会話を5往復する",
+      text:
+        todayConversationTurns > 0
+          ? `今日 ${todayConversationTurns} 往復（回答には数えません）`
+          : "今日はまだ会話していません。",
+      value: `${todayConversationTurns} / 5`,
+      pct: Math.min(100, (todayConversationTurns / 5) * 100),
+      done: todayConversationTurns >= 5,
+      onClick: () => dispatch({ type: "go", screen: { name: "conversation" } }),
+    },
+  ];
+
   return (
-    <div className="container">
-      <div className="card">
-        <h1>English Practice</h1>
-        <p>ローカルに学習・復習・進捗を保存する英語学習アプリ</p>
-        {pendingProposals > 0 && (
-          <button
-            type="button"
-            className="badge"
-            title="保留中の改善提案があります — ダッシュボードで承認/却下できます"
-            onClick={() =>
-              dispatch({ type: "go", screen: { name: "dashboard" } })
-            }
-          >
-            ✨ 新しい改善提案があります（{pendingProposals}）
-          </button>
-        )}
-      </div>
-
-      <div className="card">
-        <div className="card-grid stats-grid">
-          <button
-            type="button"
-            className={styles.statButton}
-            onClick={handleReviewShortcut}
-            title={
-              due > 0
-                ? "期限切れ語だけの復習セッションをすぐ開始"
-                : "本日の復習はありません — デッキ一覧へ"
-            }
-          >
-            <div className="badge">今日の復習</div>
-            <div className={styles.statValue}>{due} 語</div>
-            {/* Issue #108: name the number — SRS due cards vs. today's answers */}
-            <div
-              className={styles.statCaption}
-              title="SRSで復習期限が来ている語の数"
+    <div className={`container ${styles.home}`}>
+      <section className={styles.rail}>
+        <div className="card">
+          <h1>English Practice</h1>
+          <p>ローカルに学習・復習・進捗を保存する英語学習アプリ</p>
+          {pendingProposals > 0 && (
+            <button
+              type="button"
+              className="badge"
+              title="保留中の改善提案があります — ダッシュボードで承認/却下できます"
+              onClick={() =>
+                dispatch({ type: "go", screen: { name: "dashboard" } })
+              }
             >
-              復習期限中の語
-            </div>
-            {/* Issue #114: breakdown — which deck holds the due words */}
-            {due > 0 && topDeckTitle && (
-              <div
-                className={styles.statCaption}
-                data-testid="review-breakdown"
-              >
-                押すと復習開始 — 最多: {topDeckTitle} {dueBreakdown[0]?.count}語
-                {dueBreakdown.length > 1
-                  ? ` ほか ${dueBreakdown.length - 1} デッキ`
-                  : ""}
-              </div>
-            )}
-          </button>
-          <div>
-            <div className="badge">目標達成率</div>
-            <div className={styles.statValue}>
-              {Math.round(dailyGoalRate(summary) * 100)}%
-            </div>
-            {/* Issue #108: show the numerator/denominator so 100% has a meaning */}
-            <div className={styles.statCaption}>
-              今日 {summary.todayAnswered} / 目標 {summary.dailyGoalWords} 回答
-            </div>
-            {/* Issue #341: 会話は「学習日」に入るが「回答」には入らない。0% と
-                連続学習日が並ぶ理由を、同じカードの中で言い切る。 */}
-            {todayConversationTurns > 0 && (
-              <div
-                className={styles.statCaption}
-                data-testid="home-conversation-note"
-              >
-                会話 {todayConversationTurns} 往復は回答に数えません
-              </div>
-            )}
-          </div>
-          <div>
-            <div className="badge">連続学習日</div>
-            <div className={styles.statValue}>{streak} 日</div>
-          </div>
+              ✨ 新しい改善提案があります（{pendingProposals}）
+            </button>
+          )}
         </div>
-      </div>
 
-      <div className="card">
-        <div className="menu-grid">
-          <button
-            className={`menu-item ${styles.menuButton}`}
-            onClick={() =>
-              dispatch({ type: "go", screen: { name: "deckList" } })
-            }
-          >
-            デッキを選ぶ
-          </button>
-          <button
-            className={`menu-item ${styles.menuButton}`}
-            onClick={() =>
-              dispatch({ type: "go", screen: { name: "dashboard" } })
-            }
-          >
-            進捗ダッシュボード
-          </button>
-          <button
-            className={`menu-item ${styles.menuButton}`}
-            onClick={() =>
-              dispatch({ type: "go", screen: { name: "conversation" } })
-            }
-          >
-            英会話
-          </button>
-          <button
-            className={`menu-item ${styles.menuButton}`}
-            onClick={() =>
-              dispatch({ type: "go", screen: { name: "settings" } })
-            }
-          >
-            設定
-          </button>
+        <div className="card">
+          <div className={`card-grid stats-grid ${styles.stats}`}>
+            <button
+              type="button"
+              className={styles.statButton}
+              onClick={handleReviewShortcut}
+              title={
+                due > 0
+                  ? "期限切れ語だけの復習セッションをすぐ開始"
+                  : "本日の復習はありません — デッキ一覧へ"
+              }
+            >
+              <div className="badge">今日の復習</div>
+              <div className={styles.statValue}>{due} 語</div>
+              {/* Issue #108: name the number — SRS due cards vs. today's answers */}
+              <div
+                className={styles.statCaption}
+                title="SRSで復習期限が来ている語の数"
+              >
+                復習期限中の語
+              </div>
+              {/* Issue #114: breakdown — which deck holds the due words */}
+              {due > 0 && topDeckTitle && (
+                <div
+                  className={styles.statCaption}
+                  data-testid="review-breakdown"
+                >
+                  押すと復習開始 — 最多: {topDeckTitle}{" "}
+                  {dueBreakdown[0]?.count}語
+                  {dueBreakdown.length > 1
+                    ? ` ほか ${dueBreakdown.length - 1} デッキ`
+                    : ""}
+                </div>
+              )}
+            </button>
+            <div>
+              <div className="badge">目標達成率</div>
+              <div className={styles.statValue}>
+                {Math.round(dailyGoalRate(summary) * 100)}%
+              </div>
+              {/* Issue #108: show the numerator/denominator so 100% has a meaning */}
+              <div className={styles.statCaption}>
+                今日 {summary.todayAnswered} / 目標 {summary.dailyGoalWords} 回答
+              </div>
+              {/* Issue #341: 会話は「学習日」に入るが「回答」には入らない。0% と
+                  連続学習日が並ぶ理由を、同じカードの中で言い切る。 */}
+              {todayConversationTurns > 0 && (
+                <div
+                  className={styles.statCaption}
+                  data-testid="home-conversation-note"
+                >
+                  会話 {todayConversationTurns} 往復は回答に数えません
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="badge">連続学習日</div>
+              <div className={styles.statValue}>{streak} 日</div>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* デスクトップ専用: 今日のクエスト。PC幅の余白を「次の一手」に変える。 */}
+      <section className={styles.quests} aria-label="今日のクエスト">
+        <div className={styles.questHead}>
+          <h2>今日のクエスト</h2>
+          <p>片付けると連続記録が伸びます。</p>
+        </div>
+        <div className={styles.questList}>
+          {quests.map((q) => (
+            <button
+              key={q.key}
+              type="button"
+              className={`${styles.quest} ${q.done ? styles.questDone : ""}`}
+              onClick={q.onClick}
+            >
+              {q.done && <span className={styles.clearTag}>CLEAR</span>}
+              <span className={styles.questNo}>{q.no}</span>
+              <span className={styles.questBody}>
+                <span className={styles.questTitle}>{q.title}</span>
+                <span className={styles.questText}>{q.text}</span>
+                <span className={styles.questBar}>
+                  <i style={{ width: `${q.pct}%` }} />
+                </span>
+              </span>
+              <span className={styles.questVal}>{q.value}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <aside className={styles.side}>
+        <div className="card">
+          <div className={`menu-grid ${styles.menu}`}>
+            <button
+              className={`menu-item ${styles.menuButton}`}
+              onClick={() =>
+                dispatch({ type: "go", screen: { name: "deckList" } })
+              }
+            >
+              デッキを選ぶ
+            </button>
+            <button
+              className={`menu-item ${styles.menuButton}`}
+              onClick={() =>
+                dispatch({ type: "go", screen: { name: "dashboard" } })
+              }
+            >
+              進捗ダッシュボード
+            </button>
+            <button
+              className={`menu-item ${styles.menuButton}`}
+              onClick={() =>
+                dispatch({ type: "go", screen: { name: "conversation" } })
+              }
+            >
+              英会話
+            </button>
+            <button
+              className={`menu-item ${styles.menuButton}`}
+              onClick={() =>
+                dispatch({ type: "go", screen: { name: "settings" } })
+              }
+            >
+              設定
+            </button>
+          </div>
+        </div>
+
+        {/* デスクトップ専用: デッキ別の復習待ち */}
+        <div className={`card ${styles.deckCard}`}>
+          <h3 className={styles.deckHead}>復習待ちのデッキ</h3>
+          {dueBreakdown.length === 0 ? (
+            <p className={styles.deckEmpty}>復習待ちはありません。</p>
+          ) : (
+            <ul className={styles.deckList}>
+              {dueBreakdown.map(({ deckId, count }) => (
+                <li key={deckId}>
+                  <button
+                    type="button"
+                    className={styles.deckRow}
+                    onClick={() =>
+                      dispatch({
+                        type: "go",
+                        screen: { name: "deckHome", deckId },
+                      })
+                    }
+                  >
+                    <span className={styles.deckName}>
+                      {state.decks.find((d) => d.deckId === deckId)?.title ??
+                        deckId}
+                    </span>
+                    <span className={styles.deckCount}>{count}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </aside>
     </div>
   );
 }

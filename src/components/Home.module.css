@@ -43,3 +43,233 @@
   margin-top: 0.15rem;
   letter-spacing: 0.04em;
 }
+
+/* ------------------------------------------------------------------
+   デスクトップ・レイアウト（案B: クエストボード 3カラム）
+
+   モバイルは従来どおり縦1列。1024px 以上でだけ 3 カラムに組み替え、
+   これまで余っていた左右の余白を「次の一手」とデッキ内訳に使う。
+   追加のデータ取得はしない（due / dueBreakdown / summary / streak /
+   会話の往復数だけを使う）。
+------------------------------------------------------------------- */
+
+.home {
+  display: block;
+}
+
+.quests,
+.deckCard {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .home {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) 330px;
+    gap: 1.1rem;
+    align-items: start;
+    max-width: 1500px;
+  }
+
+  .rail,
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+    min-width: 0;
+  }
+
+  /* 左レールのステータスは縦に積む（3列のままだと幅300pxで潰れる） */
+  .stats.stats {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  /* 右のメニューも縦並びのリストにする（global の .menu-grid に勝たせる） */
+  .menu.menu {
+    grid-template-columns: 1fr;
+  }
+
+  .quests {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+
+  .deckCard {
+    display: block;
+  }
+
+  .questHead {
+    padding: 0.2rem 0.15rem 0;
+  }
+}
+
+.questHead h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: 0.04em;
+}
+
+.questHead p {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.questList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.quest {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem 1.15rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid rgba(232, 192, 122, 0.18);
+  border-radius: 4px;
+  background: linear-gradient(
+    100deg,
+    rgba(18, 27, 44, 0.9),
+    rgba(9, 14, 24, 0.86)
+  );
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.quest:hover {
+  transform: translateY(-2px);
+  border-color: rgba(232, 192, 122, 0.55);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+.questNo {
+  width: 3.2rem;
+  flex: none;
+  text-align: center;
+  font-size: 1.9rem;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.questBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.questTitle {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.questText {
+  font-size: 0.76rem;
+  opacity: 0.72;
+}
+
+.questBar {
+  display: block;
+  height: 4px;
+  margin-top: 0.35rem;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.questBar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c89552, #f8e3b8);
+}
+
+.questVal {
+  flex: none;
+  min-width: 4.5rem;
+  text-align: right;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.questDone .questNo {
+  opacity: 0.55;
+}
+
+.clearTag {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.7rem;
+  font-size: 0.58rem;
+  letter-spacing: 0.16em;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid rgba(127, 211, 168, 0.4);
+  border-radius: 2px;
+  color: #7fd3a8;
+}
+
+.deckHead {
+  margin: 0 0 0.6rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  opacity: 0.8;
+}
+
+.deckEmpty {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.65;
+}
+
+.deckList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.deckRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.55rem 0.5rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+
+.deckRow:hover {
+  background: rgba(232, 192, 122, 0.08);
+}
+
+.deckName {
+  font-size: 0.84rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deckCount {
+  flex: none;
+  font-size: 0.9rem;
+}
