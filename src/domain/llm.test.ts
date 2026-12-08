@@ -325,4 +325,15 @@ describe("splitSendError (issue #122)", () => {
     expect(summary).toContain("送信できませんでした");
     expect(details).toBe("weird crash");
   });
+  // Issue #353: timeout was summarized as "設定画面でエンドポイントを確認" —
+  // the server is just not answering, so pointing at Settings cannot fix it.
+  it("タイムアウトは設定画面へ送らず、サーバー無応答として要約する（#353）", () => {
+    const raw =
+      "LLM応答がありません（1件のプロバイダに失敗）。設定を確認してください。\nプライマリ: タイムアウト（応答がありません）。サーバーが高負荷かモデルのロード中です";
+    const { summary, details } = splitSendError(raw);
+    expect(summary).toContain("応答しませんでした");
+    expect(summary).toContain("設定は変えずに");
+    expect(summary).not.toContain("設定画面");
+    expect(details).toContain("タイムアウト");
+  });
 });

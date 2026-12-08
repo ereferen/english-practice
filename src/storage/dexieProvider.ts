@@ -194,28 +194,39 @@ export class DexieStorageProvider implements StorageProvider {
   ): Promise<void> {
     await db.conversationSessions.put(record);
     const all = await db.conversationSessions.orderBy("updatedAt").toArray();
-    const excess = all.length - MAX_CONVERSATION_SESSIONS;
-    if (excess > 0) {
-      await db.conversationSessions.bulkDelete(
-        all.slice(0, excess).map((r) => r.id),
-      );
-    }
+    // Issue #354: sessions with no successful user turn (a send that failed and
+    // was then abandoned by switching topics) are not conversations. Drop them
+    // so they don't hold one of the MAX_CONVERSATION_SESSIONS slots.
+    const isEmpty = (r: ConversationSessionRecord) =>
+      !r.messages.some((m) => m.role === "user" && !m.failed);
+    const stale = all.filter((r) => r.id !== record.id && isEmpty(r));
+    const kept = all.filter((r) => !stale.includes(r));
+    const excess = kept.length - MAX_CONVERSATION_SESSIONS;
+    const toDelete = [
+      ...stale.map((r) => r.id),
+      ...(excess > 0 ? kept.slice(0, excess).map((r) => r.id) : []),
+    ];
+    if (toDelete.length) await db.conversationSessions.bulkDelete(toDelete);
   }
 
   async listConversationSessions(): Promise<ConversationSessionMeta[]> {
     const rows = await db.conversationSessions.orderBy("updatedAt").toArray();
     // 新しい順（一覧の先頭が直近セッション）
-    return rows.reverse().map((r) => ({
-      id: r.id,
-      createdAt: r.createdAt,
-      updatedAt: r.updatedAt,
-      turns:
-        r.messages.filter((m) => m.role === "user" && !m.failed).length,
-      preview:
-        r.messages.find((m) => m.role === "user" && !m.failed)?.content ?? "",
-      // Issue #248: 話題ごとにセッションが分かれるので、一覧に話題を出す。
-      topicId: r.topicId ?? null,
-    }));
+    return rows
+      .reverse()
+      // Issue #354: legacy rows saved before the save-path fix can still have
+      // 0 turns; hide them so the picker and dashboard count only real chats.
+      .filter((r) => r.messages.some((m) => m.role === "user" && !m.failed))
+      .map((r) => ({
+        id: r.id,
+        createdAt: r.createdAt,
+        updatedAt: r.updatedAt,
+        turns: r.messages.filter((m) => m.role === "user" && !m.failed).length,
+        preview:
+          r.messages.find((m) => m.role === "user" && !m.failed)?.content ?? "",
+        // Issue #248: 話題ごとにセッションが分かれるので、一覧に話題を出す。
+        topicId: r.topicId ?? null,
+      }));
   }
 
   async loadConversationSession(

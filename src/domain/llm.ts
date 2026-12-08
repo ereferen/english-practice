@@ -484,16 +484,27 @@ export function splitSendError(raw: string): {
 } {
   const marker = "設定を確認してください。";
   const idx = raw.indexOf(marker);
+  const n = raw.match(/（(\d+)件/);
+  const count = n ? n[1] : "1";
+  const details = idx === -1 ? raw : raw.slice(idx + marker.length).trim();
+  // Issue #353: a timeout means "the server did not answer" — telling the user
+  // to open Settings and change the endpoint sends them somewhere that cannot
+  // fix it. Only reachability/settings failures keep the 設定画面 wording.
+  if (raw.includes("タイムアウト")) {
+    return {
+      summary: `送信できませんでした（接続先 ${count} 件が応答しませんでした）。設定は変えずに、少し待って再送してください。`,
+      details,
+    };
+  }
   if (idx === -1) {
     return {
       summary: "送信できませんでした。少し待ってからもう一度お試しください。",
       details: raw,
     };
   }
-  const n = raw.match(/（(\d+)件/);
   return {
-    summary: `送信できませんでした（接続先 ${n ? n[1] : "1"} 件で失敗）。設定画面でエンドポイントを確認してください。`,
-    details: raw.slice(idx + marker.length).trim(),
+    summary: `送信できませんでした（接続先 ${count} 件で失敗）。設定画面でエンドポイントを確認してください。`,
+    details,
   };
 }
 

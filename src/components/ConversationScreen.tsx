@@ -16,6 +16,7 @@ import {
   topicNoteInstruction,
 } from "../domain/conversation";
 import {
+  DEFAULT_LLM_TIMEOUT_MS,
   type LlmProviderConfig,
   friendlyLlmError,
   llmReadiness,
@@ -1229,6 +1230,24 @@ export default function ConversationScreen({
                 {msg.kind !== "error" && msg.kind !== "note"
                   ? renderLookupable(msg)
                   : msg.content}
+                {/* Issue #351: 全発言の下に「🔇 読み上げ」の文字ラベルが並び、
+                    ログが会話に見えなかった。吹き出し内の小さなスピーカー
+                    アイコンに畳み、意味は aria-label / title で伝える。 */}
+                {msg.kind !== "error" && (
+                  <button
+                    className={`ghost ${styles.speakButton}`}
+                    data-testid="speak-button"
+                    aria-label="読み上げ"
+                    onClick={() => speakById(msg.id, msg.content)}
+                    title={
+                      speechAvail === "ready"
+                        ? "音声再生"
+                        : "このブラウザは音声未対応（TTSボイス0個）"
+                    }
+                  >
+                    {speechAvail === "ready" ? "🔊" : "🔇"}
+                  </button>
+                )}
                 {/* Issue #122: raw diagnostics tucked behind a disclosure */}
                 {msg.kind === "error" && msg.details && (
                   <details className={styles.errorDetails}>
@@ -1282,21 +1301,8 @@ export default function ConversationScreen({
                 />
               )}
               {/* Issue #111: error cards are not conversation — no TTS.
-                  Issue #283: 自分の発言も読み返せるようにする（発音の自己チェック）。 */}
-              {msg.kind !== "error" && (
-                <button
-                  className={`ghost ${styles.speakButton}`}
-                  data-testid="speak-button"
-                  onClick={() => speakById(msg.id, msg.content)}
-                  title={
-                    speechAvail === "ready"
-                      ? "音声再生"
-                      : "このブラウザは音声未対応（TTSボイス0個）"
-                  }
-                >
-                  {speechAvail === "ready" ? "🔊" : "🔇"} 読み上げ
-                </button>
-              )}
+                  Issue #283: 自分の発言も読み返せるようにする（発音の自己チェック）。
+                  Issue #351: ボタンは吹き出しの中へ移した（下に文字ラベルを並べない）。 */}
               {speakingId === msg.id && (
                 <span className={styles.speakingBadge} aria-live="polite">
                   ♪ 読み上げ中
@@ -1323,7 +1329,9 @@ export default function ConversationScreen({
               <span className="loading-dots">考え中...</span>
               {/* Issue #122: users could not tell how long to wait */}
               <span className={styles.loadingHint} role="status">
-                応答に数秒かかることがあります（30秒前後でタイムアウト）
+                {`応答に数秒かかることがあります（${Math.round(
+                  DEFAULT_LLM_TIMEOUT_MS / 1000,
+                )}秒前後でタイムアウト）`}
               </span>
             </div>
           </div>

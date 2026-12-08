@@ -90,6 +90,16 @@
     grid-template-columns: 1fr;
   }
 
+  /* HD-2D: カードを半透明にして、背景の光が透けるようにする（ホームのみ） */
+  .home :global(.card) {
+    background: rgba(14, 21, 36, 0.74);
+    backdrop-filter: blur(10px) saturate(1.05);
+    -webkit-backdrop-filter: blur(10px) saturate(1.05);
+    box-shadow:
+      0 18px 50px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
   .quests {
     display: flex;
     flex-direction: column;

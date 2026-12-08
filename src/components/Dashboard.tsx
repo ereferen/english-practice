@@ -197,7 +197,7 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
     new Set([...studyDates, ...convDates30]),
   ).sort();
   const convWeek = conversationSessions.filter(
-    (c) => c.updatedAt.slice(0, 10) >= daysAgoDate(new Date(), 6),
+    (c) => c.turns > 0 && c.updatedAt.slice(0, 10) >= daysAgoDate(new Date(), 6),
   );
   const convWeekTurns = convWeek.reduce((sum, c) => sum + c.turns, 0);
   const convWeekDays = new Set(convDates7).size;

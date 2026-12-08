@@ -11,6 +11,7 @@
  * (stands still on frame 0) and below 1024px.
  */
 import type { CSSProperties } from "react";
+import { useEffect } from "react";
 import travelerSheet from "../assets/traveler-sheet.png";
 import styles from "./StageDressing.module.css";
 
@@ -24,6 +25,31 @@ const MOUNTAINS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 
 </svg>`;
 
 const mountainsUrl = `url("data:image/svg+xml,${encodeURIComponent(MOUNTAINS_SVG)}")`;
+
+/* ------------------------------------------------------------------
+   HD-2D backdrop (案Bの実装): 奥行きのある3層の稜線 + 月 + 光条 + 霧。
+   遠景=淡くぼかす / 中景=輪郭 / 近景=強くぼかす（被写界深度）。
+   これがHD-2Dの要で、UIはこの上に載る。すべて装飾（aria-hidden）。
+------------------------------------------------------------------- */
+const RIDGE_FAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 160" preserveAspectRatio="none">
+  <path d="M0 160 L0 96 L52 62 L96 88 L150 44 L206 82 L262 52 L318 92 L372 60 L428 96 L486 58 L540 90 L600 70 L600 160 Z" fill="#0e1728"/>
+  <path d="M0 96 L52 62 L96 88 L150 44 L206 82 L262 52 L318 92 L372 60 L428 96 L486 58 L540 90 L600 70" fill="none" stroke="#2b3d5e" stroke-width="1.2" opacity=".8"/>
+</svg>`;
+
+const RIDGE_MID_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 160" preserveAspectRatio="none">
+  <path d="M0 160 L0 118 L44 92 L88 116 L140 78 L188 108 L236 74 L290 112 L338 86 L392 118 L446 84 L500 114 L556 90 L600 112 L600 160 Z" fill="#0a111e"/>
+  <g stroke="#3a4c6b" stroke-width="1" fill="none" opacity=".55">
+    <path d="M140 78 v-8 h6 v8"/><path d="M446 84 v-7 h5 v7"/>
+  </g>
+</svg>`;
+
+const RIDGE_NEAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 120" preserveAspectRatio="none">
+  <path d="M0 120 L0 92 L58 74 L112 96 L170 70 L228 98 L286 76 L344 100 L402 74 L462 98 L520 78 L578 96 L600 86 L600 120 Z" fill="#05080f"/>
+</svg>`;
+
+const ridgeFarUrl = `url("data:image/svg+xml,${encodeURIComponent(RIDGE_FAR_SVG)}")`;
+const ridgeMidUrl = `url("data:image/svg+xml,${encodeURIComponent(RIDGE_MID_SVG)}")`;
+const ridgeNearUrl = `url("data:image/svg+xml,${encodeURIComponent(RIDGE_NEAR_SVG)}")`;
 
 /* Issue #93: firefly motes — deterministic positions/timings so SSR
    tests stay stable and reloads don't reshuffle the scene. Spread over
@@ -55,8 +81,54 @@ function moteStyle(m: Mote): CSSProperties {
 }
 
 export default function StageDressing() {
+  // HD-2D: ポインタ位置で層をわずかにずらす（カメラのパンの代わり）。
+  // reduced-motion では何もしない。値は CSS 変数に置くだけで再描画しない。
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (mq?.matches) return;
+    let raf = 0;
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const x = (e.clientX / window.innerWidth - 0.5) * 2;
+        const y = (e.clientY / window.innerHeight - 0.5) * 2;
+        const root = document.documentElement.style;
+        root.setProperty("--par-x", x.toFixed(3));
+        root.setProperty("--par-y", y.toFixed(3));
+      });
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
     <>
+      {/* HD-2D: 空・月・光条（最奥） */}
+      <div aria-hidden="true" className={styles.hdSky} />
+      <div aria-hidden="true" className={styles.hdMoon} />
+      <div aria-hidden="true" className={styles.hdShafts} />
+      {/* HD-2D: 3層の稜線（遠→近）。近景ほど強くぼかして被写界深度を出す */}
+      <div
+        aria-hidden="true"
+        className={styles.hdRidgeFar}
+        style={{ backgroundImage: ridgeFarUrl }}
+      />
+      <div
+        aria-hidden="true"
+        className={styles.hdRidgeMid}
+        style={{ backgroundImage: ridgeMidUrl }}
+      />
+      <div
+        aria-hidden="true"
+        className={styles.hdRidgeNear}
+        style={{ backgroundImage: ridgeNearUrl }}
+      />
+      {/* HD-2D: 手前の靄（ボケ） */}
+      <div aria-hidden="true" className={styles.hdHaze} />
       <div
         aria-hidden="true"
         className={styles.mountains}

@@ -226,10 +226,23 @@
   }
 }
 
+/* Issue #351: 読み上げは吹き出し内の小さなアイコン。文字ラベルを全発言の下に
+   並べるとログが会話に見えないので、絵文字1個＋aria-label に畳む。 */
 .speakButton {
-  font-size: 0.75rem;
-  padding: 0.2rem 0.5rem;
-  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: -0.15rem 0 -0.15rem 0.4rem;
+  padding: 0 0.25rem;
+  vertical-align: middle;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  opacity: 0.55;
+}
+
+.speakButton:hover,
+.speakButton:focus-visible {
+  opacity: 1;
 }
 
 /* Issue #122: timeout expectation under the thinking indicator */
@@ -881,5 +894,12 @@
     justify-content: center;
     min-height: var(--tap-min);
     min-width: var(--tap-min);
+  }
+
+  /* Issue #351: 吹き出し内のアイコンなので、44px の当たり判定は確保しつつ
+     負のマージンで行の高さを増やさない（ログが間延びしない）。 */
+  .speakButton {
+    margin-top: -0.875rem;
+    margin-bottom: -0.875rem;
   }
 }
