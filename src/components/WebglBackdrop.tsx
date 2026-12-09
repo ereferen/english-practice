@@ -370,7 +370,7 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       gl.uniform1i(uTex, 0);
       gl.uniform2f(uTexel, 1 / w, 1 / h);
       // 地平線あたり（下から 0.42）にピント。手前と空はぼける。
-      gl.uniform1f(uFocus, 0.34);
+      gl.uniform1f(uFocus, 0.22);
       gl.uniform1f(uAmount, 6.6 * d);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
