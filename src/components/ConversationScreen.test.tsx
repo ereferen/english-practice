@@ -337,8 +337,16 @@ describe("ConversationScreen (issue #147 話題の入口)", () => {
     );
 
     expect(await screen.findByText("今日は何を話す？")).toBeTruthy();
-    // ペルソナが名指しした 4 つの入口
-    for (const id of ["gaming", "travel", "work", "selfintro"]) {
+    // ペルソナが名指しした 4 つの入口 + #352 の仕事英語の次の段
+    for (const id of [
+      "gaming",
+      "travel",
+      "work",
+      "selfintro",
+      "meeting",
+      "progress",
+      "request",
+    ]) {
       expect(screen.getByTestId(`topic-preset-${id}`)).toBeTruthy();
     }
 

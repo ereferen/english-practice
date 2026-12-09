@@ -42,6 +42,26 @@ describe("buildSystemPrompt (issue #147)", () => {
     expect(ids).toContain("travel");
     expect(ids).toContain("work");
     expect(ids).toContain("selfintro");
+    // Issue #352: 仕事英語の次の段（会議・報告・依頼）への入口
+    expect(ids).toContain("meeting");
+    expect(ids).toContain("progress");
+    expect(ids).toContain("request");
+  });
+
+  it("仕事英語の次の段は場面を固定したロールプレイを持つ（#352）", () => {
+    const meeting = CONVERSATION_TOPICS.find((t) => t.id === "meeting")!;
+    const progress = CONVERSATION_TOPICS.find((t) => t.id === "progress")!;
+    const request = CONVERSATION_TOPICS.find((t) => t.id === "request")!;
+
+    // 「今日は何を話す？」のチップに出る短い日本語ラベル
+    expect(meeting.label).toBe("会議で一言");
+    expect(progress.label).toBe("進捗報告");
+    expect(request.label).toBe("同僚に頼む");
+
+    // 賛成/反対を一言で言う・standup の順序・依頼の言い方
+    expect(buildSystemPrompt(meeting)).toContain("ONE-LINE opinion");
+    expect(buildSystemPrompt(progress)).toMatch(/finished.*next.*blocker/s);
+    expect(buildSystemPrompt(request)).toContain("Would you mind");
   });
 
   it("仕事の話題は雑談から仕事英語へ段階的に進む指示を持つ", () => {

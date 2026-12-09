@@ -109,6 +109,56 @@ export const CONVERSATION_TOPICS: ConversationTopic[] = [
     opener: "Hi, I don't think we've met. I'm Alex — what's your name?",
     switchLine: "Let's go back to introductions for a minute.",
   },
+  /**
+   * Issue #352: 会話の入口が「仕事の雑談」止まりで、会議で一言言う・進捗を報告する
+   * という仕事英語の次の段に進めなかった（ペルソナ aki）。雑談の延長ではなく、
+   * 場面と役割を固定した短いロールプレイを 3 つ足す。
+   */
+  {
+    id: "meeting",
+    label: "会議で一言",
+    emoji: "🗣️",
+    directive:
+      "Play the role of a colleague in a small online team meeting (five people). " +
+      "You are the one who raises proposals. In one sentence, put a concrete " +
+      "proposal on the table (moving a deadline, changing an approach, dropping a " +
+      "feature), then ask the learner directly what they think. Push for a ONE-LINE " +
+      "opinion with a reason — agree or disagree — and model polite disagreement " +
+      "in your own replies (\"I see your point, but...\"). Do not let the learner " +
+      "stay vague; if their answer is only \"yes\" or \"no\", ask \"why?\" once.",
+    opener:
+      "Quick one before we wrap up — we're thinking of moving the release to Friday. What's your take?",
+    switchLine: "Can we do a quick meeting practice? You give me a proposal.",
+  },
+  {
+    id: "progress",
+    label: "進捗報告",
+    emoji: "📊",
+    directive:
+      "Play the role of the learner's manager in a two-minute daily standup. Ask " +
+      "for a short report in this order: what they finished, what is next, and any " +
+      "blocker. After their report, ask exactly one follow-up about a date, a risk, " +
+      "or a blocker. Keep the exchange to standup length — no long speeches. Model " +
+      "useful reporting phrases naturally in your replies (\"by end of day\", \"on " +
+      "track\", \"blocked on\").",
+    opener:
+      "Morning! Let's keep this short — what did you get done yesterday?",
+    switchLine: "Let's practice a standup report for a minute.",
+  },
+  {
+    id: "request",
+    label: "同僚に頼む",
+    emoji: "🤝",
+    directive:
+      "Play the role of a busy but friendly teammate. The learner needs to ask you " +
+      "a favor (review a document, join a call, take over a small task). Respond " +
+      "naturally: ask what exactly is needed and by when, and negotiate the " +
+      "deadline realistically. If their request is very direct, still help, but " +
+      "model a softer phrasing in your own reply (\"Would you mind...?\", \"Could " +
+      "you possibly...?\"). One favor per exchange.",
+    opener: "Hey, you caught me between meetings — what do you need?",
+    switchLine: "I need to practice asking a coworker for help.",
+  },
 ];
 
 /**
