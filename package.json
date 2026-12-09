@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "preview:check": "bash scripts/preview-check.sh",
     "deploy:verify": "bash scripts/verify-deploy.sh",
+    "persona:assets:check": "bash scripts/check-persona-assets.sh",
     "test": "NODE_ENV=test vitest run",
     "test:watch": "NODE_ENV=test vitest",
     "lint": "eslint . --ext .ts,.tsx",
