@@ -39,6 +39,7 @@ const ITEMS: Item[] = [
   { kind: "grass", x: 25, scale: 0.7, depth: "mid" },
   { kind: "wanderer", x: 33, scale: 1, depth: "near" },
   { kind: "grass", x: 40, scale: 0.85, depth: "near", flip: true },
+  { kind: "grass", x: 48, scale: 0.5, depth: "far", flip: true },
   { kind: "grass", x: 55, scale: 0.45, depth: "far" },
   { kind: "torch", x: 62, scale: 0.5, depth: "far", glow: true },
   { kind: "grass", x: 70, scale: 0.6, depth: "mid", flip: true },

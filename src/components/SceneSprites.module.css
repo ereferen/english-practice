@@ -48,7 +48,7 @@
 
 /* 遠近: 遠いほど淡く、ぼかす */
 .far {
-  opacity: 0.45;
+  opacity: 0.6;
   filter: brightness(0.6) saturate(0.35) hue-rotate(190deg) blur(0.9px);
 }
 
