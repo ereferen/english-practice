@@ -70,17 +70,32 @@
     walker-bob 1.44s steps(2, end) infinite;
 }
 
-/* 足元の接地影 */
-.walker::after {
+/* 足元の接地影（小物すべてに落とす） */
+.sprite::before {
   content: "";
   position: absolute;
   left: 50%;
   bottom: -2px;
-  width: 46px;
-  height: 10px;
+  width: 88%;
+  height: 16%;
+  min-height: 5px;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.55), transparent 70%);
-  filter: blur(2px);
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.8), transparent 70%);
+  filter: blur(2.2px);
+  z-index: -1;
+}
+
+/* キャラクターは少し強めに */
+.walker::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 54px;
+  height: 13px;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, 0.9), transparent 66%);
+  filter: blur(2.4px);
   z-index: -1;
 }
 

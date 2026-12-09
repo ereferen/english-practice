@@ -10,6 +10,11 @@
  *
  * 描いているもの: 夜空 / 月とその光暈 / 3層の稜線（奥ほど淡い）/
  * 斜めの光条 / 流れる霧 / 粒状感 / ビネット。ポインタで層がわずかにずれる。
+ *
+ * **2パス構成（本物の被写界深度）**:
+ *   1) シーンを FBO に描く
+ *   2) ピント面からの距離に応じて 9 タップの円形ブラーをかけて画面へ出す
+ *   → 手前（画面下）と空（画面上）がボケ、地平線付近にピントが合う。
  */
 
 import { useEffect, useRef } from "react";
@@ -109,15 +114,10 @@ void main() {
   float litSide = mix(0.25, 1.0, smoothstep(0.15, 0.95, uv.x));
   col += vec3(0.55, 0.72, 1.0) * rim * 0.30 * litSide;
 
-  // 近景はピントを外す: 輪郭を5タップ平均して輪郭をぼかす（簡易DoF）
-  float nb = 0.0;
-  for (int i = 0; i < 5; i++) {
-    float o = (float(i) - 2.0) * 0.007;
-    float hn = ridge(uv + par * 1.9 + vec2(0.0, o), 9.1 + float(i) * 0.41, 4.5, 0.10);
-    nb += smoothstep(hn + 0.007, hn - 0.007, uv.y + o * 0.45);
-  }
-  nb /= 5.0;
-  col = mix(col, vec3(0.016, 0.024, 0.040), nb);
+  // 近景（輪郭のぼけはポストプロセスの DoF が担当する）
+  float hNear = ridge(uv + par * 1.9, 9.1, 4.5, 0.10);
+  float nearBand = smoothstep(hNear + 0.004, hNear - 0.004, uv.y);
+  col = mix(col, vec3(0.016, 0.024, 0.040), nearBand);
 
   // --- 霧（手前ほど濃く、ゆっくり流れる） ---
   float fogA = fbm(vec2(uv.x * 2.1 + t * 0.030, uv.y * 2.4 - t * 0.010));
@@ -135,6 +135,40 @@ void main() {
 }
 `;
 
+/* ポストプロセス: ピント面からの距離でブラー量を変える 9 タップの円形ブラー */
+const BLUR_FRAG = `#version 300 es
+precision highp float;
+out vec4 outColor;
+
+uniform sampler2D u_tex;
+uniform vec2  u_texel;   // 1/res
+uniform float u_focus;   // ピントが合う高さ（0=画面下, 1=画面上）
+uniform float u_amount;  // 最大ブラー半径（px）
+
+void main() {
+  vec2 uv = gl_FragCoord.xy * u_texel;
+
+  // ピント面から離れるほど強くぼかす（下=手前、上=遠景）
+  // 手前（ピント面より下）は強めに、空は控えめにぼかす
+  float d = abs(uv.y - u_focus);
+  if (uv.y < u_focus) d *= 1.45;
+  float blur = smoothstep(0.05, 0.42, d) * u_amount;
+
+  vec4 sum = vec4(0.0);
+  float total = 0.0;
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    float ang = fi * 0.6981317;                 // 40度ずつ回す
+    float r = (i == 0) ? 0.0 : (0.55 + 0.45 * fract(fi * 0.37));
+    vec2 off = vec2(cos(ang), sin(ang)) * r * blur * u_texel;
+    float w = 1.0 - r * 0.35;
+    sum += texture(u_tex, uv + off) * w;
+    total += w;
+  }
+  outColor = sum / total;
+}
+`;
+
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   const sh = gl.createShader(type);
   if (!sh) return null;
@@ -145,6 +179,22 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
     return null;
   }
   return sh;
+}
+
+function linkProgram(
+  gl: WebGL2RenderingContext,
+  vs: WebGLShader,
+  fsSrc: string,
+) {
+  const fs = compile(gl, gl.FRAGMENT_SHADER, fsSrc);
+  if (!fs) return null;
+  const prog = gl.createProgram();
+  if (!prog) return null;
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  return prog;
 }
 
 export const HD2D_KEY = "hd2d";
@@ -200,25 +250,18 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       return;
     }
 
+    // シーンプログラムとポストプロセスプログラム（頂点シェーダは共有）
     const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-    const fs = compile(gl, gl.FRAGMENT_SHADER, FRAG);
-    if (!vs || !fs) {
+    if (!vs) {
       onFail?.();
       return;
     }
-    const prog = gl.createProgram();
-    if (!prog) {
+    const progScene = linkProgram(gl, vs, FRAG);
+    const progPost = linkProgram(gl, vs, BLUR_FRAG);
+    if (!progScene || !progPost) {
       onFail?.();
       return;
     }
-    gl.attachShader(prog, vs);
-    gl.attachShader(prog, fs);
-    gl.linkProgram(prog);
-    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-      onFail?.();
-      return;
-    }
-    gl.useProgram(prog);
 
     // フルスクリーン三角形
     const buf = gl.createBuffer();
@@ -228,28 +271,70 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       new Float32Array([-1, -1, 3, -1, -1, 3]),
       gl.STATIC_DRAW,
     );
-    const loc = gl.getAttribLocation(prog, "a_pos");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const locScene = gl.getAttribLocation(progScene, "a_pos");
+    const locPost = gl.getAttribLocation(progPost, "a_pos");
 
-    const uRes = gl.getUniformLocation(prog, "u_res");
-    const uTime = gl.getUniformLocation(prog, "u_time");
-    const uPar = gl.getUniformLocation(prog, "u_par");
+    const uRes = gl.getUniformLocation(progScene, "u_res");
+    const uTime = gl.getUniformLocation(progScene, "u_time");
+    const uPar = gl.getUniformLocation(progScene, "u_par");
+    const uTex = gl.getUniformLocation(progPost, "u_tex");
+    const uTexel = gl.getUniformLocation(progPost, "u_texel");
+    const uFocus = gl.getUniformLocation(progPost, "u_focus");
+    const uAmount = gl.getUniformLocation(progPost, "u_amount");
+
+    // シーンを描く先（FBO + テクスチャ）
+    const sceneTex = gl.createTexture();
+    const fbo = gl.createFramebuffer();
+    if (!sceneTex || !fbo) {
+      onFail?.();
+      return;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     let parX = 0;
     let parY = 0;
     let raf = 0;
     let running = true;
+    let texW = 0;
+    let texH = 0;
 
     const dpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
     const resize = () => {
       const d = dpr();
-      const w = Math.floor(canvas.clientWidth * d);
-      const h = Math.floor(canvas.clientHeight * d);
+      const w = Math.floor(canvas.clientWidth * d) || 1;
+      const h = Math.floor(canvas.clientHeight * d) || 1;
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
-        gl.viewport(0, 0, w, h);
+      }
+      if (texW !== w || texH !== h) {
+        texW = w;
+        texH = h;
+        gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          w,
+          h,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          null,
+        );
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+        gl.framebufferTexture2D(
+          gl.FRAMEBUFFER,
+          gl.COLOR_ATTACHMENT0,
+          gl.TEXTURE_2D,
+          sceneTex,
+          0,
+        );
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
     };
 
@@ -257,11 +342,38 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
     const render = () => {
       if (!running) return;
       resize();
-      // パララックスはイベントで更新された値をそのまま使う
-      gl.uniform2f(uRes, canvas.width, canvas.height);
+      const w = canvas.width;
+      const h = canvas.height;
+      const d = dpr();
+
+      // --- パス1: シーンを FBO へ ---
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(progScene);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.enableVertexAttribArray(locScene);
+      gl.vertexAttribPointer(locScene, 2, gl.FLOAT, false, 0, 0);
+      gl.uniform2f(uRes, w, h);
       gl.uniform1f(uTime, (performance.now() - t0) / 1000);
       gl.uniform2f(uPar, parX, parY);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+      // --- パス2: ピント面から離れた領域をぼかして画面へ ---
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(progPost);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.enableVertexAttribArray(locPost);
+      gl.vertexAttribPointer(locPost, 2, gl.FLOAT, false, 0, 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+      gl.uniform1i(uTex, 0);
+      gl.uniform2f(uTexel, 1 / w, 1 / h);
+      // 地平線あたり（下から 0.42）にピント。手前と空はぼける。
+      gl.uniform1f(uFocus, 0.34);
+      gl.uniform1f(uAmount, 6.6 * d);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+
       if (!reduce) raf = requestAnimationFrame(render);
     };
 
@@ -301,9 +413,11 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       window.removeEventListener("resize", resize);
       canvas.removeEventListener("webglcontextlost", onLost);
       gl.deleteBuffer(buf);
-      gl.deleteProgram(prog);
+      gl.deleteFramebuffer(fbo);
+      gl.deleteTexture(sceneTex);
+      gl.deleteProgram(progScene);
+      gl.deleteProgram(progPost);
       gl.deleteShader(vs);
-      gl.deleteShader(fs);
     };
   }, [onFail]);
 
