@@ -47,4 +47,23 @@ describe("StageDressing ambient layers (#93)", () => {
     const walker = container.querySelector("[data-sprite^='wanderer']");
     expect(walker).not.toBeNull();
   });
+
+  // WebGL版は星空・霧・稜線・地面を自分で描く。CSS側も出すと地面が二重になる。
+  it("hands the sky, mist and mountains over to WebGL when hd2d is on", () => {
+    const { container } = render(<StageDressing hd2d />);
+    const classes = [...container.querySelectorAll("div")].map(
+      (d) => d.className as string,
+    );
+    expect(classes.some((c) => c.includes("mountains"))).toBe(false);
+    expect(classes.some((c) => c.includes("starsFar"))).toBe(false);
+    expect(classes.some((c) => c.includes("starsNear"))).toBe(false);
+    expect(classes.some((c) => c.includes("mist"))).toBe(false);
+    // 空気感を出す蛍と、時間帯のベールは残す
+    expect(container.querySelectorAll("span")).toHaveLength(7);
+    expect(
+      classes.some((c) => c.includes("skyVeil")),
+    ).toBe(true);
+    // 小物とキャラクターは WebGL でも出す
+    expect(container.querySelector("[data-sprite^='wanderer']")).not.toBeNull();
+  });
 });

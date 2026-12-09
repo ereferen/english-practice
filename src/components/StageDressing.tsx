@@ -133,20 +133,28 @@ export default function StageDressing({ hd2d = false }: { hd2d?: boolean }) {
           <div aria-hidden="true" className={styles.hdHaze} />
         </>
       )}
-      <div
-        aria-hidden="true"
-        className={styles.mountains}
-        style={{ backgroundImage: mountainsUrl }}
-      />
+      {!hd2d && (
+        <div
+          aria-hidden="true"
+          className={styles.mountains}
+          style={{ backgroundImage: mountainsUrl }}
+        />
+      )}
       {/* #97: time-of-day tone — one fixed veil gradient whose colour
           and alpha follow the --sky-* custom properties */}
       {/* HD-2D: 8bit のキャラクターと小物（CSS版・WebGL版のどちらでも出す） */}
       <SceneSprites />
       <div aria-hidden="true" className={styles.skyVeil} />
-      {/* #93 ambient layers: star parallax, drifting mist, fireflies */}
-      <div aria-hidden="true" className={styles.starsFar} />
-      <div aria-hidden="true" className={styles.starsNear} />
-      <div aria-hidden="true" className={styles.mist} />
+      {/* #93 ambient layers: star parallax, drifting mist, fireflies。
+          WebGL版は星空・霧・稜線を自前で描くため、二重にならないよう CSS 側は出さない。
+          （蛍のモートは WebGL 側に無いので残す） */}
+      {!hd2d && (
+        <>
+          <div aria-hidden="true" className={styles.starsFar} />
+          <div aria-hidden="true" className={styles.starsNear} />
+          <div aria-hidden="true" className={styles.mist} />
+        </>
+      )}
       <div aria-hidden="true" className={styles.motes}>
         {MOTES.map((m, i) => (
           <span key={i} className={styles.mote} style={moteStyle(m)} />
