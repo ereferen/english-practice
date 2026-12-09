@@ -48,8 +48,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
-  // HD-2D (α): WebGL 背景。既定は無効（CSS版のまま）。`?hd2d=webgl` で有効化し、
-  // 画面左下の α バッジでいつでも CSS 版へ戻せる。
+  // HD-2D: WebGL 背景。既定で有効。`?hd2d=css` または画面左下のボタンで
+  // 従来の CSS 背景に戻せる（設定は保存される）。
   const [webglBg, setWebglBg] = useState(() => {
     if (typeof window === "undefined") return false;
     return syncHd2dFromUrl() || hd2dEnabled();
@@ -400,10 +400,10 @@ export default function App() {
             disableHd2d();
             setWebglBg(false);
           }}
-          title="WebGL背景（α）を終了して標準の背景に戻す"
+          title="WebGL背景を終了して標準の背景に戻す"
           data-testid="hd2d-alpha-off"
         >
-          HD-2D α を終了
+          背景を標準に戻す
         </button>
       )}
     </>
