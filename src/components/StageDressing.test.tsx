@@ -41,11 +41,10 @@ describe("StageDressing ambient layers (#93)", () => {
     expect(veil).not.toBeNull();
   });
 
-  it("keeps the traveler sprite wired to the walk sheet", () => {
+  it("keeps a walking character in the scene (Kenney walk sheet)", () => {
     const { container } = render(<StageDressing />);
-    const traveler = container.querySelector(
-      "[style*='traveler-sheet']",
-    ) as HTMLElement | null;
-    expect(traveler).not.toBeNull();
+    // 旧 traveler-sheet.png は Kenney の歩行スプライトに置き換えた
+    const walker = container.querySelector("[data-sprite^='wanderer']");
+    expect(walker).not.toBeNull();
   });
 });

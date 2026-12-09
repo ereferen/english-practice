@@ -12,7 +12,6 @@
  */
 import type { CSSProperties } from "react";
 import { useEffect } from "react";
-import travelerSheet from "../assets/traveler-sheet.png";
 import SceneSprites from "./SceneSprites";
 import styles from "./StageDressing.module.css";
 
@@ -138,11 +137,6 @@ export default function StageDressing({ hd2d = false }: { hd2d?: boolean }) {
         aria-hidden="true"
         className={styles.mountains}
         style={{ backgroundImage: mountainsUrl }}
-      />
-      <div
-        aria-hidden="true"
-        className={styles.traveler}
-        style={{ backgroundImage: `url(${travelerSheet})` }}
       />
       {/* #97: time-of-day tone — one fixed veil gradient whose colour
           and alpha follow the --sky-* custom properties */}
