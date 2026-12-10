@@ -89,6 +89,13 @@
   opacity: 0.9;
 }
 
+/* スマホでは下部のメニューと重なるため出さない（?hd2d=css で切り替え可能） */
+@media (max-width: 1023.98px) {
+  .alphaBadge {
+    display: none;
+  }
+}
+
 .alphaBadge:hover {
   opacity: 1;
   border-color: var(--color-border-gold, #e8c07a);

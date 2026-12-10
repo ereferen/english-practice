@@ -160,10 +160,18 @@
   }
 }
 
-/* スマホでは背景が詰まるので出さない（従来の見た目を保つ） */
+/* スマホ: 画面が狭いので遠景の小物だけ省き、地面を少し上げる */
 @media (max-width: 1023.98px) {
   .band {
+    bottom: var(--ground, 5.5vh);
+  }
+
+  .far {
     display: none;
+  }
+
+  .road {
+    height: 18px;
   }
 }
 
