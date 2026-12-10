@@ -23,6 +23,13 @@ import ConversationScreen from "./components/ConversationScreen";
 import Settings from "./components/Settings";
 import ShortcutHelp from "./components/ShortcutHelp";
 import StageDressing from "./components/StageDressing";
+import {
+  formatHour,
+  pickScene,
+  resolveHour,
+  storeHour,
+  type SceneId,
+} from "./app/sceneTheme";
 import WebglBackdrop, {
   disableHd2d,
   hd2dEnabled,
@@ -50,6 +57,13 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   // HD-2D: WebGL 背景。既定で有効。`?hd2d=css` または画面左下のボタンで
   // 従来の CSS 背景に戻せる（設定は保存される）。
+  // 情景（読み込みごとにランダム / ?scene= で固定）と、時間帯の手動指定
+  const [scene] = useState<SceneId>(() =>
+    typeof window === "undefined" ? "valley" : pickScene(window.location.search),
+  );
+  const [skyHour, setSkyHour] = useState<number | null>(() =>
+    typeof window === "undefined" ? null : resolveHour(window.location.search),
+  );
   const [webglBg, setWebglBg] = useState(() => {
     if (typeof window === "undefined") return false;
     return syncHd2dFromUrl() || hd2dEnabled();
@@ -341,9 +355,15 @@ export default function App() {
         メインコンテンツへスキップ
       </a>
       {/* HD-2D (α): WebGL 背景。失敗したら CSS 背景へ自動で戻る */}
-      {webglBg && <WebglBackdrop onFail={() => setWebglBg(false)} />}
+      {webglBg && (
+        <WebglBackdrop
+          scene={scene}
+          hour={skyHour}
+          onFail={() => setWebglBg(false)}
+        />
+      )}
       {/* Issue #84: gutter life (mountains + walking traveler) */}
-      <StageDressing hd2d={webglBg} />
+      <StageDressing hd2d={webglBg} scene={scene} />
       {/* Issue #121: エンドポイント未設定/未検証の間は全画面に常設警告リボン */}
       <EndpointRibbon
         storage={storage}
@@ -391,7 +411,44 @@ export default function App() {
       >
         ? ショートカット
       </button>
-      {/* HD-2D (α): 有効時だけ出る「元に戻す」ボタン。押すと CSS 背景へ戻る。 */}
+      {/* HD-2D: 時間帯スライダー（自動 / 手動） */}
+      {webglBg && (
+        <div className={styles.skyPanel} data-testid="hd2d-sky-panel">
+          <span className={styles.skyIcon} aria-hidden="true">
+            ☾
+          </span>
+          <input
+            aria-label="背景の時間帯"
+            type="range"
+            min={0}
+            max={23.5}
+            step={0.5}
+            value={skyHour ?? 22}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              setSkyHour(v);
+              storeHour(v);
+            }}
+            className={styles.skyRange}
+          />
+          <span className={styles.skyValue}>
+            {skyHour === null ? "自動" : formatHour(skyHour)}
+          </span>
+          {skyHour !== null && (
+            <button
+              type="button"
+              className={styles.skyAuto}
+              onClick={() => {
+                setSkyHour(null);
+                storeHour(null);
+              }}
+            >
+              自動
+            </button>
+          )}
+        </div>
+      )}
+      {/* HD-2D: 有効時だけ出る「元に戻す」ボタン。押すと CSS 背景へ戻る。 */}
       {webglBg && (
         <button
           type="button"

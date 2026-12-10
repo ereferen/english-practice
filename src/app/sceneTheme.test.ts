@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatHour,
+  HOUR_KEY,
+  resolveHour,
   SCENES,
+  storeHour,
   isSceneId,
   paletteForHour,
   pickScene,
@@ -62,5 +66,23 @@ describe("sceneTheme", () => {
     const b = paletteForHour(24);
     expect(a.top).toEqual(b.top);
     expect(a.starVis).toBeCloseTo(b.starVis, 5);
+  });
+
+  it("formats hours for the slider label", () => {
+    expect(formatHour(0)).toBe("00:00");
+    expect(formatHour(22.5)).toBe("22:30");
+    expect(formatHour(6.25)).toBe("06:15");
+  });
+
+  it("resolves ?hour= with wrap-around and falls back to storage", () => {
+    expect(resolveHour("?hour=22")).toBe(22);
+    expect(resolveHour("?hour=25")).toBe(1);
+    expect(resolveHour("?hour=-1")).toBe(23);
+    localStorage.removeItem(HOUR_KEY);
+    expect(resolveHour("?foo=1")).toBeNull();
+    storeHour(6.5);
+    expect(resolveHour()).toBe(6.5);
+    storeHour(null);
+    expect(resolveHour()).toBeNull();
   });
 });

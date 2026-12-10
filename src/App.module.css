@@ -100,3 +100,61 @@
   opacity: 1;
   border-color: var(--color-border-gold, #e8c07a);
 }
+
+
+/* HD-2D の時間帯スライダー（左下・バッジの上） */
+.skyPanel {
+  position: fixed;
+  left: max(2vw, 16px);
+  bottom: calc(max(2vh, 12px) + 40px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border-gold-dim);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-surface-raised) 88%, transparent);
+  backdrop-filter: blur(6px);
+  font-size: 0.72rem;
+  color: var(--color-text-muted, #cfd6e4);
+}
+
+.skyIcon {
+  font-size: 0.95rem;
+  line-height: 1;
+  color: var(--color-border-gold, #e8c07a);
+}
+
+.skyRange {
+  width: 110px;
+  accent-color: var(--color-border-gold, #e8c07a);
+  cursor: pointer;
+}
+
+.skyValue {
+  min-width: 2.6em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.skyAuto {
+  padding: 1px 7px;
+  border: 1px solid var(--color-border-gold-dim);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+
+.skyAuto:hover {
+  border-color: var(--color-border-gold, #e8c07a);
+}
+
+/* スマホでは下部メニューと重なるので出さない */
+@media (max-width: 1023.98px) {
+  .skyPanel {
+    display: none;
+  }
+}

@@ -13,6 +13,7 @@
 import type { CSSProperties } from "react";
 import { useEffect } from "react";
 import SceneSprites from "./SceneSprites";
+import type { SceneId } from "../app/sceneTheme";
 import styles from "./StageDressing.module.css";
 
 /* Nightfall palette rimlight silhouette (viewBox 400x120) */
@@ -80,7 +81,13 @@ function moteStyle(m: Mote): CSSProperties {
   } as CSSProperties;
 }
 
-export default function StageDressing({ hd2d = false }: { hd2d?: boolean }) {
+export default function StageDressing({
+  hd2d = false,
+  scene = "valley",
+}: {
+  hd2d?: boolean;
+  scene?: SceneId;
+}) {
   // HD-2D: ポインタ位置で層をわずかにずらす（カメラのパンの代わり）。
   // reduced-motion では何もしない。値は CSS 変数に置くだけで再描画しない。
   useEffect(() => {
@@ -143,7 +150,7 @@ export default function StageDressing({ hd2d = false }: { hd2d?: boolean }) {
       {/* #97: time-of-day tone — one fixed veil gradient whose colour
           and alpha follow the --sky-* custom properties */}
       {/* HD-2D: 8bit のキャラクターと小物（CSS版・WebGL版のどちらでも出す） */}
-      <SceneSprites />
+      <SceneSprites scene={scene} />
       <div aria-hidden="true" className={styles.skyVeil} />
       {/* #93 ambient layers: star parallax, drifting mist, fireflies。
           WebGL版は星空・霧・稜線を自前で描くため、二重にならないよう CSS 側は出さない。

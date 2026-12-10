@@ -23,7 +23,6 @@ import styles from "./WebglBackdrop.module.css";
 import {
   paletteForHour,
   paletteFromLocalTime,
-  pickScene,
   type SceneId,
   type SkyPalette,
 } from "../app/sceneTheme";
@@ -167,7 +166,7 @@ void main() {
     float tr = hash(floor(tp));
     float lamp = smoothstep(0.42, 0.0, length(fract(tp) - 0.5)) * step(0.72, tr);
     float tw0 = exp(-pow((uv.y - (hShore + 0.012)) * 60.0, 2.0));
-    col += vec3(1.0, 0.80, 0.52) * lamp * tw0 * 0.9;
+    col += vec3(1.0, 0.80, 0.52) * lamp * tw0 * 0.9 * (0.2 + 0.8 * u_star);
 
     // 対岸の建物（シルエット + 窓明かり）
     float bx = floor(uv.x * 30.0);
@@ -176,7 +175,7 @@ void main() {
     col = mix(col, vec3(0.018, 0.026, 0.048), bld * 0.95);
     vec2 wp = vec2(uv.x * 420.0, uv.y * 700.0);
     float winRnd = hash(floor(wp));
-    col += vec3(1.0, 0.82, 0.50) * step(0.90, winRnd) * bld * 0.9;
+    col += vec3(1.0, 0.82, 0.50) * step(0.90, winRnd) * bld * 0.9 * (0.2 + 0.8 * u_star);
 
     // 月の照り返し: 縦に伸びる光の柱（横縞にならないよう x で絞る）
     float refCol = exp(-pow((uv.x - u_body.x) * 26.0, 2.0));
@@ -192,11 +191,12 @@ void main() {
   } else if (u_scene == 2) {
     /* ===== 砂漠の街 ===== */
     float hD1 = 0.150 + 0.055 * sin(uv.x * 3.1 + 0.6) + 0.020 * sin(uv.x * 7.7);
-    col = mix(col, mix(u_haze, vec3(0.10, 0.08, 0.07), 0.55),
-              smoothstep(hD1 + 0.004, hD1 - 0.004, uv.y) * 0.85);
+    vec3 duneFar = mix(mix(u_haze, vec3(0.10, 0.08, 0.07), 0.55),
+                       vec3(0.52, 0.42, 0.30), (1.0 - u_star) * 0.7);
+    col = mix(col, duneFar, smoothstep(hD1 + 0.004, hD1 - 0.004, uv.y) * 0.85);
     float hD2 = 0.075 + 0.040 * sin(uv.x * 2.2 + 2.1) + 0.015 * sin(uv.x * 6.3);
-    col = mix(col, vec3(0.055, 0.042, 0.038),
-              smoothstep(hD2 + 0.004, hD2 - 0.004, uv.y) * 0.95);
+    vec3 duneCol = mix(vec3(0.055, 0.042, 0.038), vec3(0.46, 0.35, 0.22), (1.0 - u_star) * 0.8);
+    col = mix(col, duneCol, smoothstep(hD2 + 0.004, hD2 - 0.004, uv.y) * 0.95);
     // 砂紋（風紋）
     float sand = sin(uv.x * 60.0 + sin(uv.y * 30.0) * 2.0) * 0.5 + 0.5;
     float sandBand = smoothstep(hD2 + 0.05, hD2, uv.y) * smoothstep(0.0, 0.02, hD2 - uv.y);
@@ -209,7 +209,7 @@ void main() {
     col = mix(col, vec3(0.030, 0.024, 0.030), house * 0.95);
     // 窓明かり
     vec2 dwp = vec2(uv.x * 480.0, uv.y * 800.0);
-    col += vec3(1.0, 0.74, 0.42) * step(0.88, hash(floor(dwp))) * house * 0.9;
+    col += vec3(1.0, 0.74, 0.42) * step(0.88, hash(floor(dwp))) * house * 0.9 * (0.2 + 0.8 * u_star);
     // ドーム（モスクの屋根）
     float dome = smoothstep(0.026, 0.0, length(vec2((uv.x - 0.34) * 3.4, uv.y - (dBase + 0.006))));
     col += vec3(1.0, 0.62, 0.36) * dome * 0.26;
@@ -292,6 +292,10 @@ void main() {
   fog = smoothstep(0.38, 0.92, fog) * smoothstep(0.80, 0.10, uv.y);
   col += u_haze * fog * 0.16;
 
+  // 昼は地表にも光を回す（夜の露出のままだと「青空の夜景」に見える）
+  float day = 1.0 - u_star;
+  col = mix(col, col * 2.1 + vec3(0.075, 0.082, 0.098), day * 0.75);
+
   // --- 粒状感・ビネット ---
   col += (hash(gl_FragCoord.xy + t) - 0.5) * 0.020;
   float vig = smoothstep(1.28, 0.35, length((uv - 0.5) * vec2(1.12, 1.0)));
@@ -310,6 +314,7 @@ uniform sampler2D u_tex;
 uniform vec2  u_texel;   // 1/res
 uniform float u_focus;   // ピントが合う高さ（0=画面下, 1=画面上）
 uniform float u_amount;  // 最大ブラー半径（px）
+uniform float u_bloom;   // 明るい部分のにじみ（0で無効）
 
 void main() {
   vec2 uv = gl_FragCoord.xy * u_texel;
@@ -331,7 +336,19 @@ void main() {
     sum += texture(u_tex, uv + off) * w;
     total += w;
   }
-  outColor = sum / total;
+  vec4 base = sum / total;
+
+  // --- ブルーム: 明るいところだけを広く集めて足す（HD-2Dの光り方） ---
+  vec3 bloom = vec3(0.0);
+  for (int j = 0; j < 8; j++) {
+    float fj = float(j);
+    float ang = fj * 0.7853982;                       // 45度ずつ
+    vec2 off = vec2(cos(ang), sin(ang)) * (7.0 + 9.0 * fract(fj * 0.31)) * u_texel;
+    vec3 c = texture(u_tex, uv + off).rgb;
+    bloom += max(c - 0.55, vec3(0.0));
+  }
+  bloom /= 8.0;
+  outColor = vec4(base.rgb + bloom * u_bloom, 1.0);
 }
 `;
 
@@ -406,7 +423,15 @@ export function disableHd2d() {
   }
 }
 
-export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
+export default function WebglBackdrop({
+  onFail,
+  scene = "valley",
+  hour = null,
+}: {
+  onFail?: () => void;
+  scene?: SceneId;
+  hour?: number | null;
+}) {
   const ref = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -465,6 +490,7 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
     const uTexel = gl.getUniformLocation(progPost, "u_texel");
     const uFocus = gl.getUniformLocation(progPost, "u_focus");
     const uAmount = gl.getUniformLocation(progPost, "u_amount");
+    const uBloom = gl.getUniformLocation(progPost, "u_bloom");
 
     // シーンを描く先（FBO + テクスチャ）
     const sceneTex = gl.createTexture();
@@ -486,21 +512,13 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
     let texW = 0;
     let texH = 0;
 
-    // 情景（読み込みごとにランダム、?scene= で固定）と時間帯の配色
-    const scene = pickScene(window.location.search);
+    // 情景と時間帯の配色（App から受け取る）
     const sceneIndex = SCENE_INDEX[scene];
     // 動作確認用（どの情景・配色で描いているかをDOMから読める）
     canvas.dataset.scene = scene;
-    // ?hour=22 のように時刻を固定できる（確認・デモ用）
-    const forcedRaw = new URLSearchParams(window.location.search).get("hour");
-    const forcedHour =
-      forcedRaw !== null && Number.isFinite(Number(forcedRaw))
-        ? Number(forcedRaw)
-        : null;
+    // 手動指定があれば固定、無ければ端末の時計に従う
     const readPalette = () =>
-      forcedHour === null
-        ? paletteFromLocalTime(new Date())
-        : paletteForHour(forcedHour);
+      hour === null ? paletteFromLocalTime(new Date()) : paletteForHour(hour);
     let palette: SkyPalette = readPalette();
     let paletteAt = performance.now();
 
@@ -589,6 +607,8 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       // 小物の高さ（下から 0.22）にピント。手前と空はぼける。
       gl.uniform1f(uFocus, 0.22);
       gl.uniform1f(uAmount, 6.6 * d);
+      // 夜は灯りが映えるよう強め、昼は控えめ
+      gl.uniform1f(uBloom, 1.05 - 0.45 * (1.0 - palette.starVis));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       if (!reduce) raf = requestAnimationFrame(render);
@@ -636,7 +656,7 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       gl.deleteProgram(progPost);
       gl.deleteShader(vs);
     };
-  }, [onFail]);
+  }, [onFail, scene, hour]);
 
   return (
     <canvas
