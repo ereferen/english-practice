@@ -147,10 +147,23 @@ function itemStyle(item: Item): CSSProperties {
   };
 }
 
+/* 情景ごとの地面の高さ。小物はこの線に立つ。 */
+const GROUND: Record<SceneId, string> = {
+  valley: "7.5vh",
+  water: "6vh", // 手前の岸（画面下端に張り付かない高さ）
+  desert: "7vh",
+  snow: "7vh",
+};
+
 export default function SceneSprites({ scene = "valley" }: { scene?: SceneId }) {
   const items = SCENE_ITEMS[scene] ?? SCENE_ITEMS.valley;
   return (
-    <div aria-hidden="true" className={styles.band} data-scene={scene}>
+    <div
+      aria-hidden="true"
+      className={styles.band}
+      data-scene={scene}
+      style={{ "--ground": GROUND[scene] } as CSSProperties}
+    >
       {/* 小物が立つ地面（道）。これがないと「浮いた飾り」に見える */}
       <div aria-hidden="true" className={styles.road} />
       {items.map((item, i) => (
