@@ -407,6 +407,13 @@
   border-color: var(--color-border-gold);
 }
 
+/* Issue #372: 設定未完了のときは disabled ではなく readOnly にする
+   （フォーカスを受けて打鍵を飲み込み、ショートカット誤発火を防ぐ）。 */
+.chatInputLocked {
+  cursor: default;
+  opacity: 0.7;
+}
+
 .sendButton {
   white-space: nowrap;
 }

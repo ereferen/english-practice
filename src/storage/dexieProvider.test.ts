@@ -128,7 +128,8 @@ describe("Dexie conversation sessions (issue #148)", () => {
     const list = await storage.listConversationSessions();
     expect(list.map((s) => s.id)).toEqual(["s2", "s1"]);
     expect(list[0].turns).toBe(1);
-    expect(list[0].preview).toBe("hello from s2");
+    // Issue #373: プレビューは末尾の相手の発言
+    expect(list[0].preview).toBe("Hi there!");
 
     const restored = await storage.loadConversationSession("s1");
     expect(restored?.messages.map((m) => m.content)).toEqual([
@@ -136,6 +137,44 @@ describe("Dexie conversation sessions (issue #148)", () => {
       "Hi there!",
     ]);
     expect(await storage.loadConversationSession("missing")).toBeUndefined();
+  });
+
+  it("プレビューは末尾の相手の発言で、同じ話題の回を見分けられる（#373）", async () => {
+    await db.conversationSessions.clear();
+    const base = makeSession("t1", "2026-09-28T10:00:00.000Z");
+    await storage.saveConversationSession({
+      ...base,
+      messages: [
+        {
+          id: "t1-m1",
+          role: "user" as const,
+          content: "I play Apex with my friends almost every night.",
+          createdAt: base.createdAt,
+        },
+        {
+          id: "t1-m2",
+          role: "assistant" as const,
+          content: "Nice! What rank are you?",
+          createdAt: base.createdAt,
+        },
+        {
+          id: "t1-m3",
+          role: "user" as const,
+          content: "Diamond.",
+          createdAt: base.updatedAt,
+        },
+        {
+          id: "t1-m4",
+          role: "assistant" as const,
+          content: "That's impressive. How long did it take?",
+          createdAt: base.updatedAt,
+        },
+      ],
+    });
+
+    const list = await storage.listConversationSessions();
+    expect(list[0].turns).toBe(2);
+    expect(list[0].preview).toBe("That's impressive. How long did it take?");
   });
 
   it("does not count failed sends as turns (issue #313)", async () => {
@@ -167,7 +206,7 @@ describe("Dexie conversation sessions (issue #148)", () => {
 
     const list = await storage.listConversationSessions();
     expect(list[0].turns).toBe(1);
-    expect(list[0].preview).toBe("hello from f1");
+    expect(list[0].preview).toBe("Hi there!");
   });
 
   it("0往復（失敗した送信だけ）のセッションは一覧に出さず、枠も食わない（#354）", async () => {

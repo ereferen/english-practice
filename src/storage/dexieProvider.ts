@@ -20,6 +20,24 @@ import {
   MAX_CONVERSATION_SESSIONS,
 } from "./types";
 
+type PreviewMessage = { role: string; content: string; failed?: boolean };
+
+/**
+ * Issue #373: 過去セッション一覧のプレビューは「続きから再開する」ための
+ * 見分けが付く必要がある。冒頭の自分の発言だと同じ話題の回が全部同じに見えるので、
+ * 末尾の相手の発言を優先し、相手がいなければ末尾の自分の発言を返す。
+ * 失敗した送信は会話の末尾ではないので飛ばす。
+ */
+function pickSessionPreview(messages: readonly PreviewMessage[]): string {
+  const usable = messages.filter((m) => !m.failed && m.content.trim() !== "");
+  const lastAssistant = [...usable]
+    .reverse()
+    .find((m) => m.role === "assistant");
+  if (lastAssistant) return lastAssistant.content;
+  const lastUser = [...usable].reverse().find((m) => m.role === "user");
+  return lastUser?.content ?? "";
+}
+
 export class DexieStorageProvider implements StorageProvider {
   /**
    * Issue #342: saveSettings() は「読み → 書き」の2段で、呼び出し側が await
@@ -222,8 +240,10 @@ export class DexieStorageProvider implements StorageProvider {
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
         turns: r.messages.filter((m) => m.role === "user" && !m.failed).length,
-        preview:
-          r.messages.find((m) => m.role === "user" && !m.failed)?.content ?? "",
+        // Issue #373: 冒頭の自分の発言だと、同じ話題を何度もやったとき一覧が
+        // 全部同じに見えて「どれを続きから開くか」選べない。末尾の相手の発言を
+        // 優先し、無ければ末尾の自分の発言にする。
+        preview: pickSessionPreview(r.messages),
         // Issue #248: 話題ごとにセッションが分かれるので、一覧に話題を出す。
         topicId: r.topicId ?? null,
       }));

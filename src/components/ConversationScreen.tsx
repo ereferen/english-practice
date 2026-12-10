@@ -1780,8 +1780,21 @@ export default function ConversationScreen({
               ? "（設定を済ませると英語で入力できます）"
               : "英語でメッセージを入力..."
           }
-          disabled={providers.length === 0 || needsConfig}
-          className={styles.chatInput}
+          // Issue #372: disabled の textarea はフォーカスを受け取れず、
+          // activeElement が BODY に残るため、打ち始めた文字がグローバル
+          // ショートカット（h → ホーム / ? → 一覧）として発火して画面が飛んでいた。
+          // readOnly ならフォーカスを受けて打鍵を飲み込む（isEditableTarget が
+          // TEXTAREA を除外する）ので、何も入力できないまま画面遷移もしない。
+          readOnly={providers.length === 0 || needsConfig}
+          aria-disabled={providers.length === 0 || needsConfig}
+          title={
+            providers.length === 0 || needsConfig
+              ? "設定画面でAPIエンドポイントを指定すると入力できます"
+              : undefined
+          }
+          className={`${styles.chatInput}${
+            providers.length === 0 || needsConfig ? ` ${styles.chatInputLocked}` : ""
+          }`}
         />
         {loading ? (
           <button className={styles.sendButton} onClick={handleStop}>
