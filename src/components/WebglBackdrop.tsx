@@ -20,7 +20,20 @@
 
 import { useEffect, useRef } from "react";
 import styles from "./WebglBackdrop.module.css";
-import { tintFromLocalTime } from "../app/skyTint";
+import {
+  paletteForHour,
+  paletteFromLocalTime,
+  pickScene,
+  type SceneId,
+  type SkyPalette,
+} from "../app/sceneTheme";
+
+const SCENE_INDEX: Record<SceneId, number> = {
+  valley: 0,
+  water: 1,
+  desert: 2,
+  snow: 3,
+};
 
 const VERT = `#version 300 es
 in vec2 a_pos;
@@ -34,7 +47,14 @@ out vec4 outColor;
 uniform vec2  u_res;
 uniform float u_time;
 uniform vec2  u_par;
-uniform vec3  u_tint;   // x=hueShift(deg) y=sat z=bright
+uniform vec3  u_skyTop;    // 空の上端
+uniform vec3  u_skyBot;    // 地平線付近
+uniform vec3  u_light;     // 月／太陽の色
+uniform vec3  u_haze;      // 霧の色
+uniform vec2  u_body;      // 天体の位置
+uniform float u_bodySize;  // 天体の半径
+uniform float u_star;      // 星の見え方（0=昼, 1=夜）
+uniform int   u_scene;     // 0=谷 1=水の都 2=砂漠 3=雪原
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -83,134 +103,199 @@ vec3 starLayer(vec2 uv, float sx, float sy, float density, float bright, float t
   return tintCol * core * on * tw * bright;
 }
 
-// CSS filter 相当（hue-rotate → saturate → brightness）
-vec3 applyTint(vec3 c) {
-  float a = radians(u_tint.x);
-  float cs = cos(a);
-  float sn = sin(a);
-  mat3 m = mat3(
-    0.213 + cs * 0.787 - sn * 0.213,
-    0.213 - cs * 0.213 + sn * 0.143,
-    0.213 - cs * 0.213 - sn * 0.787,
-    0.715 - cs * 0.715 - sn * 0.715,
-    0.715 + cs * 0.285 + sn * 0.140,
-    0.715 - cs * 0.715 + sn * 0.715,
-    0.072 - cs * 0.072 + sn * 0.928,
-    0.072 - cs * 0.072 - sn * 0.283,
-    0.072 + cs * 0.928 + sn * 0.072
-  );
-  vec3 g = m * c;
-  float luma = dot(g, vec3(0.2126, 0.7152, 0.0722));
-  g = mix(vec3(luma), g, u_tint.y);
-  return g * u_tint.z;
-}
-
 void main() {
   vec2 uv = gl_FragCoord.xy / u_res;
   float t = u_time;
 
-  // --- 空 ---
-  vec3 col = mix(vec3(0.070, 0.115, 0.190), vec3(0.012, 0.018, 0.036), uv.y);
+  // --- 空（時間帯の配色） ---
+  vec3 col = mix(u_skyBot, u_skyTop, smoothstep(0.0, 1.0, uv.y));
 
-  // --- 天の川（斜めの帯 + 塵のすじ） ---
+  // --- 天の川（夜だけ。水の都では控えめ） ---
   float bandY = 0.58 + 0.16 * sin(uv.x * 2.1 + 0.8);
   float band = exp(-pow((uv.y - bandY) * 7.0, 2.0));
   float mw = fbm(uv * vec2(3.2, 5.4) + 11.0);
   float dust = fbm(uv * vec2(7.0, 9.0) - 4.0);
   mw = smoothstep(0.35, 0.95, mw) * band * (0.55 + 0.45 * smoothstep(0.2, 0.8, dust));
-  col += vec3(0.42, 0.50, 0.82) * mw * 0.30;
+  float mwAmt = (u_scene == 1) ? 0.18 : 0.30;
+  col += vec3(0.42, 0.50, 0.82) * mw * mwAmt * u_star;
 
-  // --- 月の照り返し（谷あいの水面に落ちる光の帯） ---
-  float reflX = exp(-pow((uv.x - 0.78) * 22.0, 2.0));
-  float reflY = smoothstep(0.235, 0.085, uv.y) * smoothstep(0.02, 0.10, uv.y);
-  float shimmer = 0.65 + 0.35 * sin(uv.y * 90.0 + u_time * 1.2);
-  col += vec3(0.55, 0.68, 0.92) * reflX * reflY * shimmer * 0.16;
-
-  // --- 星（3層: 密集した微光 / 中 / 明るい星） ---
+  // --- 星（3層） ---
   float horizonFade = smoothstep(-0.02, 0.20, uv.y);
-  col += starLayer(uv, 220.0, 140.0, 0.020, 0.35, t, vec3(0.82, 0.88, 1.0)) * horizonFade;
-  col += starLayer(uv, 130.0, 82.0, 0.012, 0.70, t, vec3(0.92, 0.95, 1.0)) * horizonFade;
-  col += starLayer(uv, 74.0, 46.0, 0.006, 1.30, t, vec3(1.0, 0.97, 0.90)) * horizonFade;
+  col += starLayer(uv, 220.0, 140.0, 0.020, 0.35, t, vec3(0.82, 0.88, 1.0)) * u_star * horizonFade;
+  col += starLayer(uv, 130.0, 82.0, 0.012, 0.70, t, vec3(0.92, 0.95, 1.0)) * u_star * horizonFade;
+  col += starLayer(uv, 74.0, 46.0, 0.006, 1.30, t, vec3(1.0, 0.97, 0.90)) * u_star * horizonFade;
 
-  // --- 月（本体 + 海 + 暈） ---
-  vec2 mpos = vec2(0.78, 0.90);
-  vec2 md = (uv - mpos) * vec2(u_res.x / u_res.y, 1.0);
+  // --- 月／太陽 ---
+  vec2 md = (uv - u_body) * vec2(u_res.x / u_res.y, 1.0);
   float mdist = length(md);
-  float disc = smoothstep(0.058, 0.054, mdist);
-  float maria = smoothstep(0.32, 0.72, fbm(md * 30.0));
-  // 光暈は控えめに。中心を飛ばさないと「月」ではなく「眩しさ」に見える
+  float disc = smoothstep(u_bodySize, u_bodySize * 0.94, mdist);
+  float maria = smoothstep(0.32, 0.72, fbm(md * 30.0)) * (1.0 - smoothstep(0.25, 0.6, u_star));
   float glow = exp(-mdist * 9.0) * 0.40 + exp(-mdist * 2.8) * 0.14;
-  float halo = exp(-pow((mdist - 0.100) * 26.0, 2.0)) * 0.22;   // 薄い輪
-  float limb = 0.86 + 0.14 * smoothstep(0.062, 0.0, mdist);
-  col += vec3(1.0, 0.95, 0.84) * disc * limb * (1.06 - maria * 0.46);
-  col += vec3(1.0, 0.88, 0.66) * (glow + halo * 0.6);
+  float halo = exp(-pow((mdist - u_bodySize * 1.8) * 26.0, 2.0)) * 0.22;
+  float limb = 0.86 + 0.14 * smoothstep(u_bodySize * 1.07, 0.0, mdist);
+  col += u_light * disc * limb * (1.06 - maria * 0.46);
+  col += u_light * (glow + halo * 0.6) * (0.45 + 0.55 * u_star);
 
   // --- 光条（ゆっくり横に流れる） ---
   float shaft = fbm(vec2(uv.x * 3.0 + t * 0.02, uv.y * 1.2));
   shaft = pow(max(0.0, shaft - 0.35), 2.2);
-  col += vec3(0.55, 0.72, 0.95) * shaft * 0.16;
+  col += u_light * shaft * 0.14;
 
   // --- 雲（地平線近くをゆっくり流れる） ---
   float cl = fbm(vec2(uv.x * 2.4 + t * 0.008, uv.y * 7.0 - t * 0.004));
-  cl = smoothstep(0.52, 0.95, cl)
-       * smoothstep(0.52, 0.30, uv.y)
-       * smoothstep(0.16, 0.30, uv.y);
-  vec3 cloudCol = mix(vec3(0.30, 0.40, 0.58), vec3(0.72, 0.66, 0.56), 0.35);
-  col = mix(col, cloudCol, cl * 0.18);
+  cl = smoothstep(0.52, 0.95, cl) * smoothstep(0.52, 0.30, uv.y) * smoothstep(0.16, 0.30, uv.y);
+  col = mix(col, mix(u_haze, vec3(0.75, 0.72, 0.68), 0.30), cl * 0.20);
 
-  // --- 遠景の稜線 ---
   vec2 par = u_par * 0.012;
 
-  float hFar = ridge(uv + par * 0.5, 1.7, 2.2, 0.16);
-  float farBand = smoothstep(hFar + 0.004, hFar - 0.004, uv.y);
-  col = mix(col, vec3(0.075, 0.108, 0.175), farBand * 0.55);
-  // 峰の雪（月明かりを受けた稜線）
-  float snow = smoothstep(0.012, 0.0, abs(uv.y - hFar)) * smoothstep(0.22, 0.55, hFar);
-  col += vec3(0.72, 0.82, 1.0) * snow * 0.22 * smoothstep(0.1, 0.95, uv.x);
+  if (u_scene == 1) {
+    /* ===== 水の都 ===== */
+    // 対岸（低い建物のシルエット）
+    float hShore = 0.150 + 0.020 * sin(uv.x * 9.0 + 1.3) + 0.010 * sin(uv.x * 23.0);
+    float shore = smoothstep(hShore + 0.003, hShore - 0.003, uv.y);
+    col = mix(col, mix(u_skyTop, vec3(0.02, 0.03, 0.06), 0.55), shore * 0.7);
 
-  // --- 谷あいの街明かり ---
+    // 水面
+    float waterTop = hShore - 0.004;
+    float water = smoothstep(waterTop + 0.002, waterTop - 0.002, uv.y);
+    float ripple = 0.5 + 0.5 * sin(uv.y * 220.0 + t * 1.6 + sin(uv.x * 12.0) * 2.0);
+    vec3 waterCol = mix(vec3(0.020, 0.035, 0.070), vec3(0.045, 0.075, 0.130), ripple * 0.6);
+    col = mix(col, waterCol, water);
 
-  // --- 中景の稜線 + リムライト ---
-  float hMid = ridge(uv + par * 1.0, 4.3, 3.1, 0.13);
-  float midBand = smoothstep(hMid + 0.004, hMid - 0.004, uv.y);
-  col = mix(col, vec3(0.040, 0.060, 0.098), midBand * 0.85);
-  float rim = smoothstep(0.010, 0.0, abs(uv.y - hMid));
-  float litSide = mix(0.25, 1.0, smoothstep(0.15, 0.95, uv.x));
-  col += vec3(0.55, 0.72, 1.0) * rim * 0.30 * litSide;
+    // 灯り（岸に沿って並ぶ街灯）
+    vec2 tp = vec2(uv.x * 240.0, uv.y * 340.0);
+    float tr = hash(floor(tp));
+    float lamp = smoothstep(0.42, 0.0, length(fract(tp) - 0.5)) * step(0.72, tr);
+    float tw0 = exp(-pow((uv.y - (hShore + 0.012)) * 60.0, 2.0));
+    col += vec3(1.0, 0.80, 0.52) * lamp * tw0 * 0.9;
 
-  // --- 稜線の向こうに広がる街明かり（見えている地平線に沿わせる） ---
-  float townY = hMid + 0.010;
-  float tw0 = exp(-pow((uv.y - townY) * 38.0, 2.0));
-  vec2 tp = vec2(uv.x * 320.0, uv.y * 480.0);
-  float tr = hash(floor(tp));
-  float lamp = smoothstep(0.42, 0.0, length(fract(tp) - 0.5)) * step(0.78, tr);
-  float townMask = smoothstep(0.08, 0.55, fbm(vec2(uv.x * 4.5, 2.0)));
-  col += vec3(1.0, 0.82, 0.55) * lamp * tw0 * townMask * 0.75;
-  col += vec3(0.60, 0.45, 0.28) * tw0 * townMask * 0.16;   // 光害の靄
+    // 対岸の建物（シルエット + 窓明かり）
+    float bx = floor(uv.x * 30.0);
+    float bh = 0.012 + 0.055 * hash(vec2(bx, 7.0));
+    float bld = step(hShore, uv.y) * step(uv.y, hShore + bh);
+    col = mix(col, vec3(0.018, 0.026, 0.048), bld * 0.95);
+    vec2 wp = vec2(uv.x * 420.0, uv.y * 700.0);
+    float winRnd = hash(floor(wp));
+    col += vec3(1.0, 0.82, 0.50) * step(0.90, winRnd) * bld * 0.9;
 
-  // --- 近景（輪郭のぼけはポストプロセスの DoF が担当） ---
-  float hNear = ridge(uv + par * 1.9, 9.1, 4.5, 0.10);
-  float nearBand = smoothstep(hNear + 0.004, hNear - 0.004, uv.y);
-  col = mix(col, vec3(0.016, 0.024, 0.040), nearBand);
+    // 月の照り返し: 縦に伸びる光の柱（横縞にならないよう x で絞る）
+    float refCol = exp(-pow((uv.x - u_body.x) * 26.0, 2.0));
+    float refLen = smoothstep(waterTop, waterTop - 0.13, uv.y) * water;
+    float shimmer = 0.45 + 0.55 * sin(uv.y * 340.0 + sin(uv.x * 30.0) * 3.0 + t * 1.5);
+    col += u_light * refCol * refLen * shimmer * 0.42;
 
-  // 近景の地面に落ちる月明かり
-  float groundLit = smoothstep(hNear, hNear + 0.10, uv.y) * nearBand;
-  col += vec3(0.16, 0.22, 0.34) * groundLit * 0.25 * smoothstep(0.2, 0.9, uv.x);
+    // 近景の岸（手前の桟橋）
+    float hNearW = 0.045 + 0.012 * sin(uv.x * 5.0);
+    float nearW = smoothstep(hNearW + 0.003, hNearW - 0.003, uv.y);
+    col = mix(col, vec3(0.014, 0.020, 0.034), nearW);
+
+  } else if (u_scene == 2) {
+    /* ===== 砂漠の街 ===== */
+    float hD1 = 0.150 + 0.055 * sin(uv.x * 3.1 + 0.6) + 0.020 * sin(uv.x * 7.7);
+    col = mix(col, mix(u_haze, vec3(0.10, 0.08, 0.07), 0.55),
+              smoothstep(hD1 + 0.004, hD1 - 0.004, uv.y) * 0.85);
+    float hD2 = 0.075 + 0.040 * sin(uv.x * 2.2 + 2.1) + 0.015 * sin(uv.x * 6.3);
+    col = mix(col, vec3(0.055, 0.042, 0.038),
+              smoothstep(hD2 + 0.004, hD2 - 0.004, uv.y) * 0.95);
+    // 砂紋（風紋）
+    float sand = sin(uv.x * 60.0 + sin(uv.y * 30.0) * 2.0) * 0.5 + 0.5;
+    float sandBand = smoothstep(hD2 + 0.05, hD2, uv.y) * smoothstep(0.0, 0.02, hD2 - uv.y);
+    col += u_haze * sand * sandBand * 0.05;
+    // オアシスの街（低い家並み + ドーム）
+    float dBase = hD1 - 0.006;
+    float near = exp(-pow((uv.x - 0.34) * 7.0, 2.0));
+    float houseH = 0.018 + 0.042 * hash(vec2(floor(uv.x * 70.0), 2.0));
+    float house = step(dBase, uv.y) * step(uv.y, dBase + houseH) * step(0.30, near);
+    col = mix(col, vec3(0.030, 0.024, 0.030), house * 0.95);
+    // 窓明かり
+    vec2 dwp = vec2(uv.x * 480.0, uv.y * 800.0);
+    col += vec3(1.0, 0.74, 0.42) * step(0.88, hash(floor(dwp))) * house * 0.9;
+    // ドーム（モスクの屋根）
+    float dome = smoothstep(0.026, 0.0, length(vec2((uv.x - 0.34) * 3.4, uv.y - (dBase + 0.006))));
+    col += vec3(1.0, 0.62, 0.36) * dome * 0.26;
+    // 尖塔（ミナレット）
+    float towerX = 0.395;
+    float tower = step(abs(uv.x - towerX), 0.004) * step(dBase, uv.y) * step(uv.y, dBase + 0.115);
+    col = mix(col, vec3(0.030, 0.024, 0.030), tower * 0.95);
+    col += vec3(1.0, 0.72, 0.40) * smoothstep(0.012, 0.0, length(vec2((uv.x - towerX) * 6.0, uv.y - (dBase + 0.118)))) * 0.35;
+    // 砂のきらめき
+    col += vec3(0.95, 0.85, 0.70) * step(0.9965, hash(floor(uv * vec2(360.0, 300.0)))) * sandBand * 0.8;
+
+  } else if (u_scene == 3) {
+    /* ===== 雪原 ===== */
+    // オーロラ（夜だけ）
+    float aur = fbm(vec2(uv.x * 1.6 + t * 0.01, uv.y * 2.4 - t * 0.004));
+    aur = smoothstep(0.42, 0.85, aur) * exp(-pow((uv.y - 0.72) * 3.2, 2.0));
+    col += vec3(0.25, 0.95, 0.70) * aur * 0.22 * u_star;
+    col += vec3(0.55, 0.45, 0.95) * aur * 0.10 * u_star;
+
+    float hS1 = 0.140 + 0.050 * sin(uv.x * 2.6 + 1.1) + 0.020 * sin(uv.x * 6.1);
+    float s1 = smoothstep(hS1 + 0.004, hS1 - 0.004, uv.y);
+    col = mix(col, mix(vec3(0.16, 0.22, 0.34), u_skyBot, 0.35), s1 * 0.9);
+    // 雪の照り返し（稜線の上端）
+    col += vec3(0.80, 0.90, 1.0) * smoothstep(0.014, 0.0, abs(uv.y - hS1)) * 0.35;
+
+    float hS2 = 0.070 + 0.035 * sin(uv.x * 1.8 + 2.4) + 0.014 * sin(uv.x * 5.3);
+    float s2 = smoothstep(hS2 + 0.004, hS2 - 0.004, uv.y);
+    col = mix(col, vec3(0.10, 0.14, 0.22), s2 * 0.95);
+
+    // 針葉樹のシルエット（雪原の手前）
+    float tx = floor(uv.x * 44.0);
+    float txPos = fract(uv.x * 44.0) - 0.5;
+    float th = 0.020 + 0.030 * hash(vec2(tx, 5.0));
+    float hAbove = (uv.y - hS2) / th;
+    float halfW = 0.30 * (1.0 - hAbove);
+    float tree = step(abs(txPos), halfW) * step(0.0, hAbove) * step(hAbove, 1.0);
+    col = mix(col, vec3(0.035, 0.055, 0.075), tree * 0.9);
+    // 枝の雪
+    col += vec3(0.80, 0.90, 1.0) * tree * step(0.55, hash(floor(uv * vec2(300.0, 300.0)))) * 0.10;
+
+    // 雪面のきらめき
+    col += vec3(0.85, 0.93, 1.0) * step(0.9968, hash(floor(uv * vec2(420.0, 340.0)))) * s2 * 0.9;
+
+  } else {
+    /* ===== 谷あいの街（既定） ===== */
+    float hFar = ridge(uv + par * 0.5, 1.7, 2.2, 0.16);
+    float farBand = smoothstep(hFar + 0.004, hFar - 0.004, uv.y);
+    col = mix(col, vec3(0.075, 0.108, 0.175), farBand * 0.55);
+    float snow = smoothstep(0.012, 0.0, abs(uv.y - hFar)) * smoothstep(0.22, 0.55, hFar);
+    col += vec3(0.72, 0.82, 1.0) * snow * 0.22 * smoothstep(0.1, 0.95, uv.x);
+
+    float hMid = ridge(uv + par * 1.0, 4.3, 3.1, 0.13);
+    float midBand = smoothstep(hMid + 0.004, hMid - 0.004, uv.y);
+    col = mix(col, vec3(0.040, 0.060, 0.098), midBand * 0.85);
+    float rim = smoothstep(0.010, 0.0, abs(uv.y - hMid));
+    float litSide = mix(0.25, 1.0, smoothstep(0.15, 0.95, uv.x));
+    col += vec3(0.55, 0.72, 1.0) * rim * 0.30 * litSide * (0.4 + 0.6 * u_star);
+
+    // 街明かり（地平線に沿わせる）
+    float townY = hMid + 0.010;
+    float tw0 = exp(-pow((uv.y - townY) * 38.0, 2.0));
+    vec2 tp = vec2(uv.x * 320.0, uv.y * 480.0);
+    float tr = hash(floor(tp));
+    float lamp = smoothstep(0.42, 0.0, length(fract(tp) - 0.5)) * step(0.78, tr);
+    float townMask = smoothstep(0.08, 0.55, fbm(vec2(uv.x * 4.5, 2.0)));
+    col += vec3(1.0, 0.82, 0.55) * lamp * tw0 * townMask * 0.75 * (0.3 + 0.7 * u_star);
+    col += vec3(0.60, 0.45, 0.28) * tw0 * townMask * 0.16 * (0.3 + 0.7 * u_star);
+
+    float hNear = ridge(uv + par * 1.9, 9.1, 4.5, 0.10);
+    float nearBand = smoothstep(hNear + 0.004, hNear - 0.004, uv.y);
+    col = mix(col, vec3(0.016, 0.024, 0.040), nearBand);
+    float groundLit = smoothstep(hNear, hNear + 0.10, uv.y) * nearBand;
+    col += vec3(0.16, 0.22, 0.34) * groundLit * 0.25 * smoothstep(0.2, 0.9, uv.x);
+  }
 
   // --- 霧（手前ほど濃い） ---
   float fogA = fbm(vec2(uv.x * 2.1 + t * 0.030, uv.y * 2.4 - t * 0.010));
   float fogB = fbm(vec2(uv.x * 5.3 - t * 0.018, uv.y * 4.1 + t * 0.008));
   float fog = mix(fogA, fogB, 0.45);
   fog = smoothstep(0.38, 0.92, fog) * smoothstep(0.80, 0.10, uv.y);
-  col += vec3(0.34, 0.48, 0.66) * fog * 0.16;
+  col += u_haze * fog * 0.16;
 
   // --- 粒状感・ビネット ---
   col += (hash(gl_FragCoord.xy + t) - 0.5) * 0.020;
   float vig = smoothstep(1.28, 0.35, length((uv - 0.5) * vec2(1.12, 1.0)));
   col *= mix(0.70, 1.0, vig);
-
-  // --- 時間帯の色調（CSS filter と同じ変換） ---
-  col = applyTint(col);
 
   outColor = vec4(col, 1.0);
 }
@@ -256,6 +341,10 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   gl.shaderSource(sh, src);
   gl.compileShader(sh);
   if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    // 開発時の切り分け用（本番でも害はない）
+    const log = gl.getShaderInfoLog(sh) ?? "";
+    (window as unknown as { __shaderErr?: string }).__shaderErr = log;
+    console.error("[hd2d] shader compile failed:", log);
     gl.deleteShader(sh);
     return null;
   }
@@ -364,7 +453,14 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
     const uRes = gl.getUniformLocation(progScene, "u_res");
     const uTime = gl.getUniformLocation(progScene, "u_time");
     const uPar = gl.getUniformLocation(progScene, "u_par");
-    const uTint = gl.getUniformLocation(progScene, "u_tint");
+    const uSkyTop = gl.getUniformLocation(progScene, "u_skyTop");
+    const uSkyBot = gl.getUniformLocation(progScene, "u_skyBot");
+    const uLight = gl.getUniformLocation(progScene, "u_light");
+    const uHaze = gl.getUniformLocation(progScene, "u_haze");
+    const uBody = gl.getUniformLocation(progScene, "u_body");
+    const uBodySize = gl.getUniformLocation(progScene, "u_bodySize");
+    const uStar = gl.getUniformLocation(progScene, "u_star");
+    const uScene = gl.getUniformLocation(progScene, "u_scene");
     const uTex = gl.getUniformLocation(progPost, "u_tex");
     const uTexel = gl.getUniformLocation(progPost, "u_texel");
     const uFocus = gl.getUniformLocation(progPost, "u_focus");
@@ -390,9 +486,23 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
     let texW = 0;
     let texH = 0;
 
-    // 時間帯の色調（1分ごとに更新。CSS側の skyTint と同じ計算）
-    let tint = tintFromLocalTime(new Date());
-    let tintAt = performance.now();
+    // 情景（読み込みごとにランダム、?scene= で固定）と時間帯の配色
+    const scene = pickScene(window.location.search);
+    const sceneIndex = SCENE_INDEX[scene];
+    // 動作確認用（どの情景・配色で描いているかをDOMから読める）
+    canvas.dataset.scene = scene;
+    // ?hour=22 のように時刻を固定できる（確認・デモ用）
+    const forcedRaw = new URLSearchParams(window.location.search).get("hour");
+    const forcedHour =
+      forcedRaw !== null && Number.isFinite(Number(forcedRaw))
+        ? Number(forcedRaw)
+        : null;
+    const readPalette = () =>
+      forcedHour === null
+        ? paletteFromLocalTime(new Date())
+        : paletteForHour(forcedHour);
+    let palette: SkyPalette = readPalette();
+    let paletteAt = performance.now();
 
     const dpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
     const resize = () => {
@@ -439,9 +549,9 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       const d = dpr();
 
       const now = performance.now();
-      if (now - tintAt > 60_000) {
-        tint = tintFromLocalTime(new Date());
-        tintAt = now;
+      if (now - paletteAt > 60_000) {
+        palette = readPalette();
+        paletteAt = now;
       }
 
       // --- パス1: シーンを FBO へ ---
@@ -454,7 +564,15 @@ export default function WebglBackdrop({ onFail }: { onFail?: () => void }) {
       gl.uniform2f(uRes, w, h);
       gl.uniform1f(uTime, (now - t0) / 1000);
       gl.uniform2f(uPar, parX, parY);
-      gl.uniform3f(uTint, tint.hueShift, tint.sat, tint.bright);
+      gl.uniform3f(uSkyTop, ...palette.top);
+      gl.uniform3f(uSkyBot, ...palette.bottom);
+      gl.uniform3f(uLight, ...palette.light);
+      gl.uniform3f(uHaze, ...palette.haze);
+      gl.uniform2f(uBody, ...palette.body);
+      gl.uniform1f(uBodySize, palette.bodySize);
+      gl.uniform1f(uStar, palette.starVis);
+      gl.uniform1i(uScene, sceneIndex);
+      canvas.dataset.palette = palette.bottom.map((v) => v.toFixed(2)).join(",") + "|" + palette.starVis.toFixed(2);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       // --- パス2: ピント面から離れた領域をぼかして画面へ ---
