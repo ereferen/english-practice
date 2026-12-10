@@ -212,7 +212,10 @@ export interface ConversationSessionMeta {
   updatedAt: string;
   /** 会話の往復数（メッセージ数ではなくターン数） */
   turns: number;
-  /** 一覧に出す冒頭のユーザー発話（無ければ空文字） */
+  /**
+   * 一覧に出す見出し。Issue #373: 冒頭の自分の発言ではなく末尾の発言
+   * （相手の発言を優先）を使う。会話が無ければ空文字。
+   */
   preview: string;
   /** Issue #248: 一覧で「先週の旅行の回」を選べるように話題も返す。 */
   topicId?: string | null;

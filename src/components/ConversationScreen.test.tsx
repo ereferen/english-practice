@@ -678,6 +678,38 @@ describe("ConversationScreen (issue #169 改行)", () => {
 });
 
 /**
+ * Issue #372: 設定未完了のとき入力欄を disabled にしていたため、クリックしても
+ * フォーカスが body に残り、打ち始めた "h" がホーム遷移のショートカットとして
+ * 発火して画面が飛んでいた。readOnly にしてフォーカスと打鍵を入力欄が受ける。
+ */
+describe("ConversationScreen (issue #372 未設定の入力欄)", () => {
+  it("設定未完了でも入力欄はフォーカスを受けて打鍵を飲み込む（disabled にしない）", async () => {
+    const { storage } = makeStorage(undefined, false);
+    const user = userEvent.setup();
+
+    render(
+      <ConversationScreen
+        state={makeState()}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+
+    const input = (await screen.findByRole("textbox")) as HTMLTextAreaElement;
+    await waitFor(() => expect(input.readOnly).toBe(true));
+    // disabled だとフォーカスできずショートカット抑止が効かない
+    expect(input).not.toBeDisabled();
+
+    await user.click(input);
+    expect(document.activeElement).toBe(input);
+
+    await user.keyboard("h");
+    // 打鍵は入力欄に残らず、画面側のショートカットにも漏れない
+    expect(input.value).toBe("");
+  });
+});
+
+/**
  * Issue #158: 話題は ConversationScreen のローカル state だけだったため、
  * 会話タブを離れて戻る（アンマウント→再マウント）たびに「フリー」へ戻り、
  * また自分でネタを振る羽目になっていた。会話ログと一緒に話題も退避・復元する。
