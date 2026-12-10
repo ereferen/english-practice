@@ -60,6 +60,10 @@
 
 .near {
   opacity: 1;
+  /* 手前の小物は背景に沈まないよう、少しだけ明るく */
+  filter: brightness(0.98) saturate(0.62) sepia(0.16) hue-rotate(188deg)
+    drop-shadow(2px -1px 0 rgba(176, 212, 255, 0.5))
+    drop-shadow(0 0 8px rgba(120, 170, 220, 0.22));
 }
 
 /* 歩行（4フレーム）。ドット感を保つため steps() で送る。 */

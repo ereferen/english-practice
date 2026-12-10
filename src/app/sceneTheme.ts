@@ -189,3 +189,51 @@ export function paletteForHour(hour: number): SkyPalette {
 export function paletteFromLocalTime(date: Date): SkyPalette {
   return paletteForHour(date.getHours() + date.getMinutes() / 60);
 }
+
+/* ------------------------------------------------------------------
+   時間帯の手動指定（スライダー）
+   - ?hour=22 が最優先
+   - 次に localStorage（ユーザーがスライダーで選んだ値）
+   - どちらも無ければ null = 端末の時計に従う
+------------------------------------------------------------------- */
+
+export const HOUR_KEY = "hd2d-hour";
+
+const wrap24 = (n: number) => ((n % 24) + 24) % 24;
+
+export function resolveHour(search?: string): number | null {
+  if (search !== undefined) {
+    const raw = new URLSearchParams(search).get("hour");
+    if (raw !== null) {
+      const n = Number(raw);
+      if (Number.isFinite(n)) return wrap24(n);
+    }
+  }
+  try {
+    const v = localStorage.getItem(HOUR_KEY);
+    if (v !== null && v !== "") {
+      const n = Number(v);
+      if (Number.isFinite(n)) return wrap24(n);
+    }
+  } catch {
+    /* localStorage 不可でも動く */
+  }
+  return null;
+}
+
+/** null を渡すと「自動（端末の時計）」に戻す。 */
+export function storeHour(hour: number | null) {
+  try {
+    if (hour === null) localStorage.removeItem(HOUR_KEY);
+    else localStorage.setItem(HOUR_KEY, String(wrap24(hour)));
+  } catch {
+    /* noop */
+  }
+}
+
+/** 22.5 -> "22:30" */
+export function formatHour(h: number): string {
+  const hh = Math.floor(h) % 24;
+  const mm = Math.round((h - Math.floor(h)) * 60);
+  return `${String(hh).padStart(2, "0")}:${String(mm === 60 ? 0 : mm).padStart(2, "0")}`;
+}

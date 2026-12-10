@@ -15,5 +15,14 @@
 | `sign.png` | `Base pack/Tiles/sign.png` | 遠景の道しるべ |
 | `grass.png` | `Base pack/Tiles/grass.png` | 中景・近景の草 |
 | `torch.png` | `Base pack/Tiles/torch.png` | 中景の灯り |
+| `bush.png` | `Base pack/Items/bush.png` | 谷・雪原の茂み |
+| `rock.png` | `Ice expansion/Tiles/rock.png` | 岩（砂漠・雪原） |
+| `cactus.png` | `Base pack/Items/cactus.png` | 砂漠のサボテン |
+| `deadTree.png` | `Ice expansion/Tiles/deadTree.png` | 砂漠の枯れ木 |
+| `pineSapling.png` | `Ice expansion/Tiles/pineSapling.png` | 雪原の針葉樹 |
+| `igloo.png` | `Ice expansion/Tiles/igloo.png` | 雪原のイグルー |
+| `bridge.png` | `Base pack/Tiles/bridge.png` | 水の都の橋 |
+| `fence.png` | `Base pack/Tiles/fence.png` | 水の都の柵 |
+| `box.png` | `Base pack/Tiles/box.png` | 水の都の荷箱 |
 
 CC0 のためクレジット表記は必須ではありませんが、出典を残しています。
