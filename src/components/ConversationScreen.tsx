@@ -149,6 +149,10 @@ export default function ConversationScreen({
   // Issue #111: banner shown ⇒ sending is pointless; gate the composer on it
   // so the user goes to Settings *before* wasting a round-trip.
   const [needsConfig, setNeedsConfig] = useState(false);
+  // Issue #374: 設定の読み込み中は providers が空なので「未設定」と同じ見た目になり、
+  // 有効時のプレースホルダが出て「押しても効かない入力欄」に見えていた。
+  // 読み込み完了を区別して、その間は理由を出す。
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   // Issue #73: last failed user text + flag so the error card can offer 再送/設定へ
   const [failedSendText, setFailedSendText] = useState<string | null>(null);
@@ -252,6 +256,7 @@ export default function ConversationScreen({
       setConfigError(readiness.message);
       setNeedsConfig(!readiness.ready);
       setProviders(chain);
+      setConfigLoaded(true);
     })();
     return () => {
       mounted = false;
@@ -1723,15 +1728,22 @@ export default function ConversationScreen({
       {/* Issue #343: 日本語のまま送ろうとしたときの歯止め。送信は止めたまま
           「英語で言い直す」か「このまま送る」を本人に選ばせる。 */}
       {japaneseDraft && (
-        <div className={styles.japaneseWarning} role="status" data-testid="japanese-warning">
+        <div
+          className={styles.japaneseWarning}
+          role="status"
+          data-testid="japanese-warning"
+        >
           <span className={styles.japaneseWarningText}>
-            日本語が入っています。英語で送る？ 言い方が分からなければヒントを使えます。
+            日本語が入っています。英語で送る？
+            言い方が分からなければヒントを使えます。
           </span>
           <button
             type="button"
             className={styles.hintChip}
             onClick={() => {
-              setInput("I'm not sure how to answer that. Can you say it another way?");
+              setInput(
+                "I'm not sure how to answer that. Can you say it another way?",
+              );
               setJapaneseDraft(null);
               inputRef.current?.focus();
             }}
@@ -1754,7 +1766,11 @@ export default function ConversationScreen({
             >
               💡 ヒントを見る
             </button>
-            <button type="button" className="ghost" onClick={sendJapaneseAnyway}>
+            <button
+              type="button"
+              className="ghost"
+              onClick={sendJapaneseAnyway}
+            >
               このまま送る
             </button>
           </div>
@@ -1776,24 +1792,31 @@ export default function ConversationScreen({
           }}
           onKeyDown={handleKeyDown}
           placeholder={
-            needsConfig
-              ? "（設定を済ませると英語で入力できます）"
-              : "英語でメッセージを入力..."
+            !configLoaded
+              ? "設定を確認しています…"
+              : needsConfig
+                ? "（設定を済ませると英語で入力できます）"
+                : "英語でメッセージを入力..."
           }
           // Issue #372: disabled の textarea はフォーカスを受け取れず、
           // activeElement が BODY に残るため、打ち始めた文字がグローバル
           // ショートカット（h → ホーム / ? → 一覧）として発火して画面が飛んでいた。
           // readOnly ならフォーカスを受けて打鍵を飲み込む（isEditableTarget が
           // TEXTAREA を除外する）ので、何も入力できないまま画面遷移もしない。
-          readOnly={providers.length === 0 || needsConfig}
-          aria-disabled={providers.length === 0 || needsConfig}
+          readOnly={!configLoaded || providers.length === 0 || needsConfig}
+          aria-disabled={!configLoaded || providers.length === 0 || needsConfig}
+          aria-busy={!configLoaded}
           title={
-            providers.length === 0 || needsConfig
-              ? "設定画面でAPIエンドポイントを指定すると入力できます"
-              : undefined
+            !configLoaded
+              ? "設定を読み込んでいます…"
+              : providers.length === 0 || needsConfig
+                ? "設定画面でAPIエンドポイントを指定すると入力できます"
+                : undefined
           }
           className={`${styles.chatInput}${
-            providers.length === 0 || needsConfig ? ` ${styles.chatInputLocked}` : ""
+            !configLoaded || providers.length === 0 || needsConfig
+              ? ` ${styles.chatInputLocked}`
+              : ""
           }`}
         />
         {loading ? (

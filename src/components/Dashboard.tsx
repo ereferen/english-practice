@@ -110,6 +110,10 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
   const [conversationSessions, setConversationSessions] = useState<
     ConversationSessionMeta[]
   >([]);
+  // Issue #374: 集計値の初期 state が 0 のため、Dexie 読み込み完了前の「未取得」と
+  // 「本当に 0」が見分けられず、開いた直後に「0 セッション / 0 往復」が確定値の
+  // ように見えていた。読み込み完了までは 0 ではなく「—」を描く。
+  const [statsLoaded, setStatsLoaded] = useState(false);
 
   const reloadImprovements = async () => {
     setImprovements(await storage.listImprovementActions(20));
@@ -160,6 +164,7 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
       setStudyDates(Array.from(studyDateSet(answers30)));
       setConversationSessions(conversations);
       setSessions(list);
+      setStatsLoaded(true);
       await reloadImprovements();
       await reloadPendingSrs();
     })();
@@ -197,7 +202,8 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
     new Set([...studyDates, ...convDates30]),
   ).sort();
   const convWeek = conversationSessions.filter(
-    (c) => c.turns > 0 && c.updatedAt.slice(0, 10) >= daysAgoDate(new Date(), 6),
+    (c) =>
+      c.turns > 0 && c.updatedAt.slice(0, 10) >= daysAgoDate(new Date(), 6),
   );
   const convWeekTurns = convWeek.reduce((sum, c) => sum + c.turns, 0);
   const convWeekDays = new Set(convDates7).size;
@@ -407,8 +413,12 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
                 Issue #314: 同じ画面の「会話 1 セッション」と食い違って見えたので、
                 この数字はクイズ／復習だけだとラベルで分かるようにする。 */}
             <div className="badge">クイズ/復習セッション数（直近50回まで）</div>
-            <div className={styles.statValue}>{totalSessions} 回</div>
-            <div className={styles.statNote}>会話は下の「会話（直近7日）」に別集計</div>
+            <div className={styles.statValue}>
+              {statsLoaded ? `${totalSessions} 回` : "—"}
+            </div>
+            <div className={styles.statNote}>
+              会話は下の「会話（直近7日）」に別集計
+            </div>
           </div>
           <div>
             {/* Issue #315: 回答0件のときに大きな「0%」が出ると「全問不正解」に
@@ -418,9 +428,11 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
               {periodStats.total > 0 ? `${overallAccuracy}%` : "—"}
             </div>
             <div className={styles.statNote}>
-              {periodStats.total > 0
-                ? `${periodStats.total} 問中 ${periodStats.correct} 問正解`
-                : "まだ回答がありません"}
+              {!statsLoaded
+                ? "読み込み中…"
+                : periodStats.total > 0
+                  ? `${periodStats.total} 問中 ${periodStats.correct} 問正解`
+                  : "まだ回答がありません"}
             </div>
             {lowSample && periodStats.total > 0 && (
               <div className={styles.statNote}>参考値（データ不足）</div>
@@ -431,9 +443,13 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
                 月曜か日曜かで意味が変わる曖昧なラベルだった。実装に合わせて
                 「直近7日」と明記する。 */}
             <div className="badge">直近7日の回答</div>
-            <div className={styles.statValue}>{weekAnswers} 回</div>
+            <div className={styles.statValue}>
+              {statsLoaded ? `${weekAnswers} 回` : "—"}
+            </div>
             <div className={styles.statNote}>
-              {weekStudyDays} 日学習（今日を含む7日間）
+              {statsLoaded
+                ? `${weekStudyDays} 日学習（今日を含む7日間）`
+                : "読み込み中…"}
             </div>
             {/* Issue #341: 回答0回なのに「1日学習」と出る理由を同じブロックで言う。 */}
             {convWeekTurns > 0 && (
@@ -451,10 +467,19 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
       {/* Issue #177: 学習カレンダー（直近30日）＋連続学習日 */}
       <h3>学習カレンダー</h3>
       <div className="card">
-        <p className={styles.reportEmpty}>
+        <p
+          className={styles.reportEmpty}
+          data-testid="dashboard-calendar-summary"
+        >
           <span>
-            直近30日（{rangeLabel}）の学習日: {combinedStudyDates.length} 日 ・
-            連続学習日: <strong>{streak}</strong> 日
+            {statsLoaded ? (
+              <>
+                直近30日（{rangeLabel}）の学習日: {combinedStudyDates.length} 日
+                ・ 連続学習日: <strong>{streak}</strong> 日
+              </>
+            ) : (
+              <>学習カレンダーを読み込み中…</>
+            )}
           </span>
         </p>
         {/* Issue #299: 会話は学習の記録に入っていなかったので、会話の量を
@@ -462,8 +487,11 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
             直近7日の会話セッション数と往復数を並べる。 */}
         <p className={styles.reportEmpty} data-testid="dashboard-conversation">
           <span>
-            会話（直近7日）: {convWeek.length} セッション / {convWeekTurns} 往復
-            {convWeekDays > 0 ? `（${convWeekDays} 日）` : ""}
+            {statsLoaded
+              ? `会話（直近7日）: ${convWeek.length} セッション / ${convWeekTurns} 往復${
+                  convWeekDays > 0 ? `（${convWeekDays} 日）` : ""
+                }`
+              : "会話（直近7日）: 読み込み中…"}
           </span>
         </p>
         <div className={styles.calendar}>
@@ -510,8 +538,8 @@ export default function Dashboard({ state, dispatch, storage }: Props) {
           })}
         </div>
         <div className={styles.statNote}>
-          数字＝日・ 11/1 のような表記と下線＝月の変わり目 ・ 塗りつぶし＝学習した日
-          ・ 枠＝今日 ・ 行＝週（月〜日）
+          数字＝日・ 11/1 のような表記と下線＝月の変わり目 ・
+          塗りつぶし＝学習した日 ・ 枠＝今日 ・ 行＝週（月〜日）
           {weekStart
             ? `、今週は ${shortDate(weekStart)}〜${shortDate(todayStr)}`
             : ""}

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConversationScreen from "./ConversationScreen";
 import type { AppState } from "../app/types";
@@ -1230,7 +1230,11 @@ describe("ConversationScreen (issue #245 会話中に語を引く)", () => {
     const state = { ...makeState(), decks } as unknown as AppState;
     const dispatch = vi.fn();
     render(
-      <ConversationScreen state={state} dispatch={dispatch} storage={storage} />,
+      <ConversationScreen
+        state={state}
+        dispatch={dispatch}
+        storage={storage}
+      />,
     );
     return { storage, dispatch };
   }
@@ -1641,7 +1645,9 @@ describe("ConversationScreen (issue #343 日本語のまま送信)", () => {
     // 「このまま送る」を選んだときだけ送られる
     await user.type(textbox, "ちょっと待って");
     await user.click(screen.getByRole("button", { name: "送信" }));
-    await user.click(await screen.findByRole("button", { name: "このまま送る" }));
+    await user.click(
+      await screen.findByRole("button", { name: "このまま送る" }),
+    );
     await waitFor(() => expect(requestLlmChatMock).toHaveBeenCalled());
   });
 
@@ -1665,5 +1671,44 @@ describe("ConversationScreen (issue #343 日本語のまま送信)", () => {
 
     expect(screen.queryByTestId("japanese-warning")).toBeNull();
     await waitFor(() => expect(requestLlmChatMock).toHaveBeenCalled());
+  });
+});
+
+// Issue #374: 設定読み込み中に有効時のプレースホルダを出していたため、
+// 「押しても何も起きない入力欄」に見えていた。読み込み中は理由を出す。
+describe("ConversationScreen (issue #374 設定読み込み中)", () => {
+  it("設定が返るまでは読み込み中のプレースホルダで readOnly、返ると解除する", async () => {
+    const { storage, settings } = makeStorage(undefined, true);
+    let resolveSettings: (s: Settings) => void = () => {};
+    vi.mocked(storage.loadSettings).mockReturnValue(
+      new Promise<Settings>((resolve) => {
+        resolveSettings = resolve;
+      }),
+    );
+
+    render(
+      <ConversationScreen
+        state={makeState()}
+        dispatch={vi.fn()}
+        storage={storage}
+      />,
+    );
+
+    const box = screen.getByPlaceholderText(
+      "設定を確認しています…",
+    ) as HTMLTextAreaElement;
+    expect(box.readOnly).toBe(true);
+    expect(box.getAttribute("aria-busy")).toBe("true");
+
+    await act(async () => {
+      resolveSettings(settings);
+    });
+
+    await waitFor(() => {
+      const ready = screen.getByPlaceholderText(
+        "英語でメッセージを入力...",
+      ) as HTMLTextAreaElement;
+      expect(ready.readOnly).toBe(false);
+    });
   });
 });

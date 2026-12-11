@@ -103,9 +103,9 @@ describe("Dashboard (issue #299 会話を学習の記録に数える)", () => {
       expect(screen.getByTestId("dashboard-conversation")).toBeTruthy(),
     );
     expect(screen.getByText("まだ学習履歴がありません")).toBeTruthy();
-    expect(
-      screen.getByTestId("dashboard-conversation").textContent,
-    ).toContain("0 セッション / 0 往復");
+    expect(screen.getByTestId("dashboard-conversation").textContent).toContain(
+      "0 セッション / 0 往復",
+    );
   });
 });
 
@@ -128,5 +128,26 @@ describe("Dashboard (数字カードの表示)", () => {
     await waitFor(() =>
       expect(screen.getByText(/クイズ\/復習セッション数/)).toBeTruthy(),
     );
+  });
+});
+
+// Issue #374: 取得完了前の初期値 0 が「本当に 0」に見え、1〜3秒後に数字が変わる。
+describe("Dashboard (issue #374 読み込み中の表示)", () => {
+  it("集計が返るまでは 0 ではなく読み込み中を出す", () => {
+    const storage = makeStorage([]);
+    vi.mocked(storage.listSessions).mockReturnValue(
+      new Promise<never>(() => {}),
+    );
+    renderDashboard(storage);
+
+    expect(screen.getByTestId("dashboard-conversation").textContent).toContain(
+      "読み込み中",
+    );
+    expect(screen.queryByText(/0 セッション/)).toBeNull();
+    expect(
+      screen.getByTestId("dashboard-calendar-summary").textContent,
+    ).toContain("読み込み中");
+    // 数値カードも「—」で、0 を確定値として出さない
+    expect(screen.queryByText("0 回")).toBeNull();
   });
 });

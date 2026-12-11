@@ -60,3 +60,18 @@ describe("Home (issue #341 会話だけの日の数字)", () => {
     expect(screen.getByText("1 日")).toBeTruthy();
   });
 });
+
+// Issue #374: ホームも読み込み前の 0 が「今日 0 回答」に見えていた。
+describe("Home (issue #374 読み込み中の表示)", () => {
+  it("設定と集計が返るまでは 0 ではなく「—」を出す", () => {
+    const storage = makeStorage([]);
+    vi.mocked(storage.loadSettings).mockReturnValue(
+      new Promise<never>(() => {}),
+    );
+    render(<Home state={makeState()} dispatch={vi.fn()} storage={storage} />);
+
+    expect(screen.queryByText(/今日 \d+ \/ 目標/)).toBeNull();
+    expect(screen.queryByText("0 日")).toBeNull();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
+  });
+});

@@ -2,11 +2,7 @@ import { useEffect, useState } from "react";
 import type { AppState, Action } from "../app/types";
 import type { StorageProvider } from "../storage/types";
 import { systemClock } from "../domain/srs";
-import {
-  computeProgress,
-  dailyGoalRate,
-  streakDays,
-} from "../domain/progress";
+import { computeProgress, dailyGoalRate, streakDays } from "../domain/progress";
 import { allWords } from "../content/loader";
 import styles from "./Home.module.css";
 
@@ -30,6 +26,8 @@ export default function Home({ state, dispatch, storage }: Props) {
   const [todayConversationTurns, setTodayConversationTurns] = useState(0);
   // issue #20: 未承認の改善提案数（Self-Improve有効時のみバッジ表示）
   const [pendingProposals, setPendingProposals] = useState(0);
+  // Issue #374: 読み込み完了前の初期値 0 が「本当に 0」に見えていた。完了までは「—」。
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -81,6 +79,7 @@ export default function Home({ state, dispatch, storage }: Props) {
       // Issue #308: ダッシュボードと同じ計算（streakDays）を使い、同じラベルで
       // 違う数字が出ないようにする。
       setStreak(streakDays(dates, today));
+      setLoaded(true);
     })();
     return () => {
       mounted = false;
@@ -124,36 +123,42 @@ export default function Home({ state, dispatch, storage }: Props) {
       key: "review",
       no: "01",
       title: "期限切れの語を復習する",
-      text:
-        due > 0
+      text: !loaded
+        ? "読み込み中…"
+        : due > 0
           ? `${topDeckTitle ? `最多は「${topDeckTitle}」。` : ""}${due} 語が期限切れです。`
           : "今日の復習はありません。デッキを選んで新しい語へ。",
-      value: due > 0 ? `${due} 語` : "",
-      pct: due > 0 ? 0 : 100,
-      done: due === 0,
+      value: !loaded ? "—" : due > 0 ? `${due} 語` : "",
+      pct: !loaded ? 0 : due > 0 ? 0 : 100,
+      done: loaded && due === 0,
       onClick: handleReviewShortcut,
     },
     {
       key: "goal",
       no: "02",
       title: "今日の目標をこなす",
-      text: `今日 ${summary.todayAnswered} / 目標 ${summary.dailyGoalWords} 回答`,
-      value: `${summary.todayAnswered} / ${summary.dailyGoalWords}`,
+      text: loaded
+        ? `今日 ${summary.todayAnswered} / 目標 ${summary.dailyGoalWords} 回答`
+        : "読み込み中…",
+      value: loaded
+        ? `${summary.todayAnswered} / ${summary.dailyGoalWords}`
+        : "—",
       pct: Math.min(100, goalRate * 100),
-      done: goalRate >= 1,
+      done: loaded && goalRate >= 1,
       onClick: () => dispatch({ type: "go", screen: { name: "deckList" } }),
     },
     {
       key: "talk",
       no: "03",
       title: "英会話を5往復する",
-      text:
-        todayConversationTurns > 0
+      text: !loaded
+        ? "読み込み中…"
+        : todayConversationTurns > 0
           ? `今日 ${todayConversationTurns} 往復（回答には数えません）`
           : "今日はまだ会話していません。",
-      value: `${todayConversationTurns} / 5`,
+      value: loaded ? `${todayConversationTurns} / 5` : "—",
       pct: Math.min(100, (todayConversationTurns / 5) * 100),
-      done: todayConversationTurns >= 5,
+      done: loaded && todayConversationTurns >= 5,
       onClick: () => dispatch({ type: "go", screen: { name: "conversation" } }),
     },
   ];
@@ -191,7 +196,9 @@ export default function Home({ state, dispatch, storage }: Props) {
               }
             >
               <div className="badge">今日の復習</div>
-              <div className={styles.statValue}>{due} 語</div>
+              <div className={styles.statValue}>
+                {loaded ? `${due} 語` : "—"}
+              </div>
               {/* Issue #108: name the number — SRS due cards vs. today's answers */}
               <div
                 className={styles.statCaption}
@@ -205,8 +212,8 @@ export default function Home({ state, dispatch, storage }: Props) {
                   className={styles.statCaption}
                   data-testid="review-breakdown"
                 >
-                  押すと復習開始 — 最多: {topDeckTitle}{" "}
-                  {dueBreakdown[0]?.count}語
+                  押すと復習開始 — 最多: {topDeckTitle} {dueBreakdown[0]?.count}
+                  語
                   {dueBreakdown.length > 1
                     ? ` ほか ${dueBreakdown.length - 1} デッキ`
                     : ""}
@@ -216,11 +223,13 @@ export default function Home({ state, dispatch, storage }: Props) {
             <div>
               <div className="badge">目標達成率</div>
               <div className={styles.statValue}>
-                {Math.round(dailyGoalRate(summary) * 100)}%
+                {loaded ? `${Math.round(dailyGoalRate(summary) * 100)}%` : "—"}
               </div>
               {/* Issue #108: show the numerator/denominator so 100% has a meaning */}
               <div className={styles.statCaption}>
-                今日 {summary.todayAnswered} / 目標 {summary.dailyGoalWords} 回答
+                {loaded
+                  ? `今日 ${summary.todayAnswered} / 目標 ${summary.dailyGoalWords} 回答`
+                  : "読み込み中…"}
               </div>
               {/* Issue #341: 会話は「学習日」に入るが「回答」には入らない。0% と
                   連続学習日が並ぶ理由を、同じカードの中で言い切る。 */}
@@ -235,7 +244,9 @@ export default function Home({ state, dispatch, storage }: Props) {
             </div>
             <div>
               <div className="badge">連続学習日</div>
-              <div className={styles.statValue}>{streak} 日</div>
+              <div className={styles.statValue}>
+                {loaded ? `${streak} 日` : "—"}
+              </div>
             </div>
           </div>
         </div>
