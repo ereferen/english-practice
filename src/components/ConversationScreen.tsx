@@ -91,6 +91,8 @@ interface WordLookupState {
   /** Issue #344: 直前に追加したデッキ（パネルに「どこへ入ったか」を出す） */
   addDeckTitle: string | null;
   addDeckId: string | null;
+  /** Issue #344: 追加した語。デッキを開いたときにその語まで移動する */
+  addWordId: string | null;
   addError: string | null;
 }
 
@@ -811,6 +813,7 @@ export default function ConversationScreen({
         addState: "idle" as WordAddState,
         addDeckTitle: null,
         addDeckId: null,
+        addWordId: null,
         addError: null,
       };
 
@@ -945,6 +948,11 @@ export default function ConversationScreen({
         existing?.lessons[0]?.words.some(
           (w) => normalizeTermKey(w.term) === normalizeTermKey(item.term),
         ) ?? false;
+      // Issue #344: 追加した語の wordId を覚えておき、「デッキを見る」でその語まで移動する
+      const addedWordId =
+        parsed.data.lessons[0]?.words.find(
+          (w) => normalizeTermKey(w.term) === normalizeTermKey(item.term),
+        )?.wordId ?? null;
       const updatedDecks = existing
         ? state.decks.map((d) =>
             d.deckId === parsed.data.deckId ? parsed.data : d,
@@ -966,6 +974,7 @@ export default function ConversationScreen({
               // Issue #344: 追加先をパネルに出す（初回追加で「どこへ入ったか」不明だった）
               addDeckTitle: parsed.data.title,
               addDeckId: parsed.data.deckId,
+              addWordId: addedWordId,
               addError: null,
             }
           : cur,
@@ -1290,7 +1299,14 @@ export default function ConversationScreen({
                           closeWordLookup();
                           dispatch({
                             type: "go",
-                            screen: { name: "deckHome", deckId },
+                            screen: {
+                              name: "deckHome",
+                              deckId,
+                              // Issue #344: 追加した語のカードまで移動する
+                              ...(wordLookup.addWordId
+                                ? { focusWordId: wordLookup.addWordId }
+                                : {}),
+                            },
                           });
                         }
                       : undefined

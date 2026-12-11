@@ -253,6 +253,7 @@ export default function App() {
             dispatch={dispatchTransitioned}
             storage={storage}
             deckId={state.screen.deckId}
+            focusWordId={state.screen.focusWordId}
           />
         );
       case "flash":
