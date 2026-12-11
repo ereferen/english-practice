@@ -2,18 +2,26 @@
 # ペルソナ巡回の証拠画像がリポジトリを太らせすぎないための検査（Issue #330）。
 # ADR は無し: 運用ルールは docs/personas/README.md に書く。
 #
-#   1. 1 枚 300KB 超の画像はエラー（履歴に積み上がると戻せないため）
+#   1. このブランチで「新しく追加した」画像が 1 枚 300KB を超えたらエラー
+#      （履歴に積み上がると戻せないため。コミット済みの古い画像は WARN だけ）
 #   2. 1 巡回（日付ディレクトリ）あたり 5 枚超は警告（指摘の根拠になるものだけ残す）
 #
-# 使い方: bash scripts/check-persona-assets.sh [--max-kb N] [--max-per-report N]
+# コミット済みの超過画像までエラーにしたい棚卸しでは --strict を付ける。
+#
+# 使い方: bash scripts/check-persona-assets.sh [--max-kb N] [--max-per-report N] [--strict] [--base REF]
+#   --base は「新規」を判定する基準（既定 origin/scaffold/adr-based）。
 set -euo pipefail
 
 MAX_KB=300
 MAX_PER_REPORT=5
+BASE="origin/scaffold/adr-based"
+STRICT=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --max-kb) MAX_KB="$2"; shift 2 ;;
     --max-per-report) MAX_PER_REPORT="$2"; shift 2 ;;
+    --base) BASE="$2"; shift 2 ;;
+    --strict) STRICT=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -28,18 +36,41 @@ if [[ ${#IMAGES[@]} -eq 0 ]]; then
   exit 0
 fi
 
+# 「新規」= 基準ブランチからこのブランチで追加されたファイル + 未追跡ファイル。
+# コミット済みの超過画像は履歴から消せない（再エンコードしても blob が増えるだけ）ので、
+# 赤にし続けず警告として可視化し、これから入る分だけを止める。
+NEW_LIST="$(mktemp)"
+trap 'rm -f "$NEW_LIST"' EXIT
+if git -C "$ROOT" rev-parse --verify --quiet "$BASE" >/dev/null 2>&1; then
+  git -C "$ROOT" diff --name-only --diff-filter=A "$BASE"...HEAD -- docs/personas/reports >>"$NEW_LIST" || true
+else
+  echo "PERSONA_ASSETS_NOTE: 基準 $BASE が見つからないため、新規判定は未追跡ファイルのみ" >&2
+fi
+git -C "$ROOT" ls-files --others --exclude-standard -- docs/personas/reports >>"$NEW_LIST" || true
+
+is_new() {
+  [[ -s "$NEW_LIST" ]] || return 1
+  grep -Fxq "${1#"$ROOT"/}" "$NEW_LIST"
+}
+
 FAIL=0
 OVERSIZE=""
+LEGACY=""
+LEGACY_COUNT=0
 for f in "${IMAGES[@]}"; do
   bytes=$(stat -c %s "$f")
-  if (( bytes > MAX_KB * 1024 )); then
+  (( bytes > MAX_KB * 1024 )) || continue
+  if (( STRICT )) || is_new "$f"; then
     OVERSIZE+=$'\n'"  $(du -h "$f" | cut -f1)  ${f#"$ROOT"/}"
     FAIL=1
+  else
+    LEGACY_COUNT=$((LEGACY_COUNT + 1))
+    LEGACY+=$'\n'"  $(du -h "$f" | cut -f1)  ${f#"$ROOT"/}"
   fi
 done
 
 if (( FAIL )); then
-  echo "PERSONA_ASSETS_FAIL: ${MAX_KB}KB を超える画像があります。pngquant --quality=65-80 か WebP に変換してください:${OVERSIZE}" >&2
+  echo "PERSONA_ASSETS_FAIL: 新しく追加した画像が ${MAX_KB}KB を超えています。pngquant --quality=65-80 か WebP に変換するか、要素クリップで撮り直してください:${OVERSIZE}" >&2
 fi
 
 # 日付ディレクトリ（YYYY-MM-DD）ごとの枚数。直下の shots/ evidence/ assets/ は
@@ -54,6 +85,10 @@ for d in "$DIR"/*/; do
     WARN=1
   fi
 done
+
+if (( LEGACY_COUNT > 0 )); then
+  echo "PERSONA_ASSETS_LEGACY: コミット済みの上限超が ${LEGACY_COUNT} 枚（履歴からは消せないので警告のみ）:${LEGACY}" >&2
+fi
 
 TOTAL_KB=0
 while IFS= read -r line; do TOTAL_KB=$((TOTAL_KB + line)); done < <(du -k "${IMAGES[@]}" | cut -f1)
