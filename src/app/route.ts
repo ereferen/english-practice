@@ -39,8 +39,13 @@ export function screenToHash(screen: Screen): string | null {
       return `${HASH_PREFIX}/`;
     case "deckList":
       return `${HASH_PREFIX}/decks`;
-    case "deckHome":
-      return `${HASH_PREFIX}/deck/${seg(screen.deckId)}`;
+    case "deckHome": {
+      const base = `${HASH_PREFIX}/deck/${seg(screen.deckId)}`;
+      // Issue #344: 「デッキを見る」で追加した語へ戻れるようにする
+      return screen.focusWordId
+        ? `${base}?focus=${seg(screen.focusWordId)}`
+        : base;
+    }
     case "flash":
       return `${HASH_PREFIX}/deck/${seg(screen.deckId)}/lesson/${seg(
         screen.lessonId,
@@ -72,7 +77,10 @@ export function screenToHash(screen: Screen): string | null {
  */
 export function hashToScreen(hash: string): Screen {
   const raw = hash.startsWith(HASH_PREFIX) ? hash.slice(1) : hash;
-  const path = raw.split("?")[0];
+  // Issue #344: `?focus=<wordId>` だけを読む（他のクエリは無視して従来どおり動かす）
+  const queryAt = raw.indexOf("?");
+  const path = queryAt >= 0 ? raw.slice(0, queryAt) : raw;
+  const query = queryAt >= 0 ? raw.slice(queryAt + 1) : "";
   const parts = path.split("/").filter((p) => p.length > 0);
 
   if (parts.length === 0) return { name: "home" };
@@ -104,7 +112,12 @@ export function hashToScreen(hash: string): Screen {
   if (!deckId) return { name: "home" };
 
   // /deck/:deckId
-  if (parts.length === 2) return { name: "deckHome", deckId };
+  if (parts.length === 2) {
+    const focusWordId = new URLSearchParams(query).get("focus") ?? undefined;
+    return focusWordId
+      ? { name: "deckHome", deckId, focusWordId }
+      : { name: "deckHome", deckId };
+  }
 
   // /deck/:deckId/review
   if (parts.length === 3) {

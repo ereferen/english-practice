@@ -33,7 +33,11 @@ export interface ProgressSnapshot {
 export type Screen =
   | { name: "home" }
   | { name: "deckList" }
-  | { name: "deckHome"; deckId: string }
+  /**
+   * Issue #344: 英会話の「デッキを見る」から、追加した語のカードまで移動する。
+   * focusWordId があれば DeckHome がその語を強調してスクロールする。
+   */
+  | { name: "deckHome"; deckId: string; focusWordId?: string }
   | { name: "flash"; deckId: string; lessonId: string; focusWordIds?: string[] }
   | {
       name: "quiz";

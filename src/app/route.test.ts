@@ -8,6 +8,7 @@ const routable: Screen[] = [
   { name: "home" },
   { name: "deckList" },
   { name: "deckHome", deckId: "daily-smalltalk" },
+  { name: "deckHome", deckId: "daily-smalltalk", focusWordId: "latency-1" },
   { name: "flash", deckId: "daily-smalltalk", lessonId: "l01" },
   { name: "quiz", deckId: "daily-smalltalk", lessonId: "l01" },
   { name: "progress" },

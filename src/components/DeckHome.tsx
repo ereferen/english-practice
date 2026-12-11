@@ -30,13 +30,21 @@ interface Props {
   dispatch: React.Dispatch<Action>;
   storage: StorageProvider;
   deckId: string;
+  /** Issue #344: 英会話から「デッキを見る」で来たとき、その語まで移動して強調する */
+  focusWordId?: string;
 }
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export default function DeckHome({ state, dispatch, storage, deckId }: Props) {
+export default function DeckHome({
+  state,
+  dispatch,
+  storage,
+  deckId,
+  focusWordId,
+}: Props) {
   const deck = state.decks.find((d) => d.deckId === deckId);
   const [reviews, setReviews] = useState<ReviewState[]>([]);
   const [todayAnswered, setTodayAnswered] = useState(0);
@@ -61,6 +69,14 @@ export default function DeckHome({ state, dispatch, storage, deckId }: Props) {
   useEffect(() => {
     setTitleDraft(deck?.title ?? "");
   }, [deck?.deckId, deck?.title]);
+
+  // Issue #344: 英会話から「デッキを見る」で来たとき、追加した語の行までスクロールする。
+  useEffect(() => {
+    if (!focusWordId) return;
+    const el = document.getElementById(`deck-word-${focusWordId}`);
+    // jsdom には scrollIntoView が無いので任意呼び出しにする（テストを落とさない）
+    el?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  }, [focusWordId, deckId]);
 
   useEffect(() => {
     if (!deck) return;
@@ -389,10 +405,23 @@ export default function DeckHome({ state, dispatch, storage, deckId }: Props) {
                   </div>
                 </li>
               ) : (
-                <li key={w.wordId} className={styles.wordItem}>
+                <li
+                  key={w.wordId}
+                  id={`deck-word-${w.wordId}`}
+                  className={`${styles.wordItem} ${
+                    focusWordId === w.wordId ? styles.wordItemFocus : ""
+                  }`}
+                  data-testid={
+                    focusWordId === w.wordId ? "deck-word-focus" : undefined
+                  }
+                >
                   <span className={styles.wordText}>
                     <span className={styles.wordHead}>
                       <strong>{w.term}</strong>
+                      {/* Issue #344: どこに追加された語かをデッキ内でも示す */}
+                      {focusWordId === w.wordId && (
+                        <span className={styles.wordFocusBadge}>追加した語</span>
+                      )}
                       {/* Issue #187: 読みと品詞が無いと何を覚えるのか分からない */}
                       {w.reading && w.reading !== "—" && (
                         <span className={styles.wordReading}>{w.reading}</span>

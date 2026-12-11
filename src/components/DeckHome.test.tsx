@@ -45,6 +45,27 @@ function makeState(deck: Deck): AppState {
 }
 
 describe("DeckHome 自分のデッキを直す (issue #181)", () => {
+  it("英会話から追加した語の行を強調して示す (issue #344)", () => {
+    const deck = manualDeck();
+    const words = deck.lessons[0]?.words ?? [];
+    const target = words[1];
+    expect(target).toBeTruthy();
+    render(
+      <DeckHome
+        state={makeState(deck)}
+        dispatch={vi.fn()}
+        storage={fakeStorage()}
+        deckId={deck.deckId}
+        focusWordId={target.wordId}
+      />,
+    );
+
+    const focused = screen.getByTestId("deck-word-focus");
+    expect(focused.textContent).toContain(target.term);
+    expect(focused.textContent).toContain("追加した語");
+    expect(focused.textContent).not.toContain(words[0].term);
+  });
+
   it("自分のデッキでは名前変更と語の一覧（編集/削除）が出る", async () => {
     const deck = manualDeck();
     render(

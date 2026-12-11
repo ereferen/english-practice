@@ -1285,7 +1285,12 @@ describe("ConversationScreen (issue #245 会話中に語を引く)", () => {
     await user.click(screen.getByRole("button", { name: "デッキを見る" }));
     expect(dispatch).toHaveBeenCalledWith({
       type: "go",
-      screen: { name: "deckHome", deckId: "conversation-extract" },
+      screen: {
+        name: "deckHome",
+        deckId: "conversation-extract",
+        // Issue #344: 追加した語のカードまで移動する
+        focusWordId: expect.any(String),
+      },
     });
   });
 
