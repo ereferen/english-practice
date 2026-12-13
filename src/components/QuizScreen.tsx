@@ -61,6 +61,9 @@ export default function QuizScreen({
   // Issue #116: empty-condition (no weak words yet) is a normal state, not a
   // generation failure — it gets a neutral card without the 設定を開く CTA.
   const [genNeutral, setGenNeutral] = useState(false);
+  // Issue #381: 失敗画面が「もう一度試行してください」と言いながら再試行手段が
+  // 無かった（戻る / 設定を開く のみ）。このカウンタを進めて同じ生成をやり直す。
+  const [genAttempt, setGenAttempt] = useState(0);
   const [genQuizzes, setGenQuizzes] = useState<
     ReturnType<typeof buildSessionQuizItems>
   >([]);
@@ -156,7 +159,7 @@ export default function QuizScreen({
     return () => {
       cancelled = true;
     };
-  }, [gen, deck, deckId, lessonId, storage]);
+  }, [gen, deck, deckId, lessonId, storage, genAttempt]);
 
   const activeItems = gen ? genQuizzes : items;
   const current = activeItems[index];
@@ -312,7 +315,18 @@ export default function QuizScreen({
           <h3>生成に失敗しました</h3>
           <p aria-live="polite">{genError ?? "不明なエラー"}</p>
           {/* Issue #107: same recovery path as the conversation screen (#73) */}
+          {/* Issue #381: 文言が「もう一度試行してください」なのに再試行が無く、
+              設定は検証済みでも「設定を開く」へ誘導していた。再試行を主導線にする。 */}
           <div className={styles.failureActions}>
+            <button
+              className="primary"
+              onClick={() => {
+                setGenPhase("loading");
+                setGenAttempt((n) => n + 1);
+              }}
+            >
+              再試行
+            </button>
             <button
               onClick={() =>
                 dispatch({ type: "go", screen: { name: "deckHome", deckId } })

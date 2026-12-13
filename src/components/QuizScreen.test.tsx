@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AppState } from "../app/types";
 import type { StorageProvider } from "../storage/types";
@@ -187,6 +187,42 @@ describe("QuizScreen", () => {
     expect(await screen.findByText("生成に失敗しました")).toBeTruthy();
     expect(screen.getByText(/wrongTotal/)).toBeTruthy();
     // Recovery path: link into Settings (issue #107 expectation 2)
+    expect(screen.getByRole("button", { name: "設定を開く" })).toBeTruthy();
+  });
+
+  // Issue #381: 失敗画面が「もう一度試行してください」と言うのに再試行ボタンが
+  // 無く、設定が正常でも「設定を開く」へ飛ばされていた。その場でやり直せること。
+  it("retries the same generation from the failure card (#381)", async () => {
+    const deck = makeTestDeck();
+    const storage = makeStorageMock();
+    (storage.loadSettings as ReturnType<typeof vi.fn>).mockResolvedValue({
+      llmApiEndpoint: "http://localhost:11434/v1",
+      llmModel: "test",
+      llmApiKey: "",
+      llmFallbackApiEndpoint: "",
+    });
+    const loadWeakWords = vi.fn(async () => {
+      throw new Error("LLM応答からJSONを解析できませんでした。");
+    });
+    storage.loadWeakWords = loadWeakWords;
+    render(
+      <QuizScreen
+        state={makeState(deck)}
+        dispatch={vi.fn()}
+        storage={storage}
+        deckId="test-deck"
+        lessonId="lesson-1"
+        gen="llm-wrong-focus"
+      />,
+    );
+    expect(await screen.findByText("生成に失敗しました")).toBeTruthy();
+    expect(loadWeakWords).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "再試行" }));
+
+    await waitFor(() => expect(loadWeakWords).toHaveBeenCalledTimes(2));
+    // 戻る / 設定を開く は残す（行き止まりにしない）
+    expect(await screen.findByText("生成に失敗しました")).toBeTruthy();
     expect(screen.getByRole("button", { name: "設定を開く" })).toBeTruthy();
   });
 
