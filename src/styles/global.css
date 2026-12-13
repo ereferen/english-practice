@@ -560,6 +560,12 @@ p {
   gap: 0.5rem;
 }
 
+/* Issue #382: 誤答が1枚だけのとき、auto-fit は1列=全幅（実測956px）に伸ばし
+   左寄せの1行テキストの右半分が空白になっていた。1枚のカードは 520px で止める。 */
+.wrong-words-grid > .wrong-word:only-child {
+  max-width: 520px;
+}
+
 .wrong-word {
   /* Issue #232/#235: 読み・IPA・意味・例文を縦に積むカードに変更。 */
   display: flex;
