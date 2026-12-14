@@ -179,6 +179,35 @@ describe("DeckHome 自分のデッキを直す (issue #181)", () => {
     ).toBe("通勤する、往復する");
   });
 
+  // Issue #383: 例文の和訳が無い手動追加語に、編集から和訳を足せる。
+  it("編集で例文の和訳を入れると examples[0].ja に保存する", async () => {
+    const deck = manualDeck();
+    const storage = fakeStorage();
+    render(
+      <DeckHome
+        state={makeState(deck)}
+        dispatch={vi.fn()}
+        storage={storage}
+        deckId={deck.deckId}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "commute を編集" }));
+    const example = screen.getByLabelText("例文");
+    await user.type(example, "I commute by train.");
+    const exampleJa = screen.getByLabelText("例文の和訳");
+    await user.type(exampleJa, "私は電車で通勤する");
+    await user.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(storage.saveUserDeck).toHaveBeenCalledTimes(1));
+    const word = storage.saveUserDeck.mock.calls[0][0].deck.lessons[0].words[0];
+    expect(word.examples[0]).toMatchObject({
+      en: "I commute by train.",
+      ja: "私は電車で通勤する",
+    });
+  });
+
   // Issue #282: デッキを消したら localStorage の学習記録も消す。manual-words の
   // deckId は固定なので、残すと同じ語を入れ直したときに学習率が途中から始まる。
   it("デッキ削除で localStorage の学習記録も消える（同じ語を入れ直しても0%から）", async () => {
