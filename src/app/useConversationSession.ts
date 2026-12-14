@@ -41,6 +41,9 @@ function topicFromId(id: string | null | undefined): ConversationTopic | null {
   return CONVERSATION_TOPICS.find((t) => t.id === id) ?? null;
 }
 
+/** Issue #380: 復元・話題切替バナーの自動クローズ（ms）。閉じるボタンも残す。 */
+export const RESTORE_NOTICE_TIMEOUT_MS = 5000;
+
 /** Issue #148: 復元トーストの文言（何が残っているかを正直に出す #138 の延長） */
 function restoreNoticeText(topic: ConversationTopic | null): string {
   const tail = `直近${MAX_CONVERSATION_SESSIONS}セッションまでこの端末に保存しています。上の「🕘 過去のセッション」から切り替えられます`;
@@ -97,6 +100,16 @@ export function useConversationSession({
   const hydratedRef = useRef(false);
   // Issue #158: 復元したことを黙ってやらない。話題まで戻ったならその名前も出す。
   const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
+  // Issue #380: 復元・話題切替のバナーが「閉じる」まで残り、1366×768 では会話ログを
+  // 350px まで削っていた。通過ログなので数秒で自動的に引っ込める。
+  useEffect(() => {
+    if (!restoreNotice) return;
+    const timer = window.setTimeout(
+      () => setRestoreNotice(null),
+      RESTORE_NOTICE_TIMEOUT_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [restoreNotice]);
   // 保存済みセッションのメタ一覧（古い→新しいではなく新しい順で保持）
   const [sessions, setSessions] = useState<ConversationSessionMeta[]>([]);
   const [sessionPickerOpen, setSessionPickerOpen] = useState(false);

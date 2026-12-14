@@ -7,7 +7,10 @@ import type {
   ConversationSessionRecord,
   StorageProvider,
 } from "../storage/types";
-import { useConversationSession } from "./useConversationSession";
+import {
+  useConversationSession,
+  RESTORE_NOTICE_TIMEOUT_MS,
+} from "./useConversationSession";
 
 function message(id: string, role: ChatMessage["role"], content: string) {
   return { id, role, content, createdAt: "2026-11-28T00:00:00.000Z" };
@@ -215,5 +218,52 @@ describe("useConversationSession (issue #287)", () => {
     expect(result.current.sessionId).toBe("s2");
     expect(result.current.messages).toHaveLength(1);
     expect(result.current.sessionPickerOpen).toBe(false);
+  });
+
+  it("復元バナーは数秒で自動的に引っ込む（#380）", async () => {
+    const record: ConversationSessionRecord = {
+      id: "s3",
+      messages: [message("m10", "user", "restored turn")],
+      draft: "",
+      topicId: null,
+      createdAt: "2026-11-25T00:00:00.000Z",
+      updatedAt: "2026-11-25T00:00:00.000Z",
+    };
+    const storage = makeStorage({
+      listConversationSessions: vi.fn(async () => [
+        {
+          id: "s3",
+          createdAt: record.createdAt,
+          updatedAt: record.updatedAt,
+          turns: 1,
+          preview: "restored turn",
+          topicId: null,
+        },
+      ]),
+      loadConversationSession: vi.fn(async () => record),
+    });
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useHarness(storage));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.restoreNotice).toContain(
+        "前回の会話を復元しました",
+      );
+
+      // 自動クローズ前は残っている（読み終わる前に消さない）
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RESTORE_NOTICE_TIMEOUT_MS - 500);
+      });
+      expect(result.current.restoreNotice).not.toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(600);
+      });
+      expect(result.current.restoreNotice).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
