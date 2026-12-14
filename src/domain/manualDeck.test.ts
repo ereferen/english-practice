@@ -382,3 +382,77 @@ describe("デッキ名を日付で作り直さない（issue #289）", () => {
     expect(deck.title).toBe(MANUAL_DECK_TITLE);
   });
 });
+
+// Issue #383: 手動追加の語で例文の和訳を入れられるようにする。
+describe("例文の和訳（issue #383）", () => {
+  const line =
+    "come up with, 思いつく, I came up with a new idea., カムアップウィズ, 動詞, 新しいアイデアを思いついた";
+
+  it("カンマ区切りの最後の和文を例文の和訳として拾い、例文は英語のまま", () => {
+    const r = parseManualWords(line);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.words[0]).toEqual({
+      term: "come up with",
+      meaning: "思いつく",
+      example: "I came up with a new idea.",
+      exampleJa: "新しいアイデアを思いついた",
+      reading: "カムアップウィズ",
+      partOfSpeech: "verb",
+    });
+  });
+
+  it("タブ区切りの4つ目以降の和文も例文の和訳になる", () => {
+    const r = parseManualWords(
+      "come up with\t思いつく\tI came up with a new idea.\tカムアップウィズ\t動詞\t新しいアイデアを思いついた",
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.words[0].example).toBe("I came up with a new idea.");
+    expect(r.words[0].exampleJa).toBe("新しいアイデアを思いついた");
+  });
+
+  it("和訳が無ければ ja 欄を足さない（従来どおり英語だけ）", () => {
+    const r = parseManualWords("commute, 通勤する, I commute by train.");
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.words[0].exampleJa).toBeUndefined();
+  });
+
+  it("buildManualDeck は examples[0].ja に入れ、schema を通る", () => {
+    const deck = buildManualDeck(
+      [
+        {
+          term: "come up with",
+          meaning: "思いつく",
+          example: "I came up with a new idea.",
+          exampleJa: "新しいアイデアを思いついた",
+        },
+      ],
+      { now: "2026-12-14T00:00:00.000Z" },
+    );
+    const word = deck.lessons[0].words[0];
+    expect(word.examples[0].ja).toBe("新しいアイデアを思いついた");
+    expect(deckSchema.safeParse(deck).success).toBe(true);
+  });
+
+  it("editDeckWord で和訳だけを後から足せる", () => {
+    const base = buildManualDeck([{ term: "commute", meaning: "通勤する" }], {
+      now: "2026-12-14T00:00:00.000Z",
+    });
+    const target = base.lessons[0].words[0];
+    const r = editDeckWord(base, target.wordId, {
+      term: "commute",
+      meaning: "通勤する",
+      example: "I commute by train.",
+      exampleJa: "私は電車で通勤する",
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const word = r.deck.lessons[0].words[0];
+    expect(word.examples[0]).toMatchObject({
+      en: "I commute by train.",
+      ja: "私は電車で通勤する",
+    });
+  });
+});

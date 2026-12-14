@@ -389,9 +389,13 @@ export default function DeckList({
             <h2 className={styles.modalTitle}>単語を追加</h2>
             <p className={styles.modalHint}>
               1行に1語。
-              <code>語, 意味, 例文(任意), 読み(任意), 品詞(任意)</code>{" "}
+              <code>
+                語, 意味, 例文(任意), 読み(任意), 品詞(任意), 例文の和訳(任意)
+              </code>{" "}
               の順で、カンマ区切り（タブ区切りも可）。例:{" "}
               <code>{MANUAL_WORDS_EXAMPLE}</code>
+              <br />
+              例文の和訳は空でも保存できます（その場合カードには英語の例文だけが出ます）。後からカードの「編集」で足せます。
               <br />
               意味が分からない語は<code>語</code>だけでOK（「意味未設定」で保存し、後から編集で埋められます）。
             </p>

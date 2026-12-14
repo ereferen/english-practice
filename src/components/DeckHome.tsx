@@ -60,6 +60,7 @@ export default function DeckHome({
     term: "",
     meaning: "",
     example: "",
+    exampleJa: "",
   });
   const [wordError, setWordError] = useState<string | null>(null);
   const [deckError, setDeckError] = useState<string | null>(null);
@@ -172,6 +173,8 @@ export default function DeckHome({
       // Issue #333: 「意味未設定」はプレースホルダなので空欄で見せる。
       meaning: w.meaning === MEANING_UNSET ? "" : w.meaning,
       example: visibleExamples(w)[0]?.en ?? "",
+      // Issue #383: 例文の和訳も後から入れられるようにする。
+      exampleJa: visibleExamples(w)[0]?.ja ?? "",
       // Issue #191: "—" はプレースホルダ（＝未設定）なので空欄で見せる。
       reading: w.reading && w.reading !== "—" ? w.reading : "",
       partOfSpeech: w.partOfSpeech,
@@ -353,6 +356,21 @@ export default function DeckHome({
                       maxLength={300}
                       onChange={(e) =>
                         setWordDraft({ ...wordDraft, example: e.target.value })
+                      }
+                    />
+                    {/* Issue #383: 例文の和訳（任意）。手動追加の語だけ英語だけに
+                        ならないよう、後からでも入れられる欄を出す。 */}
+                    <input
+                      className={styles.input}
+                      aria-label="例文の和訳"
+                      placeholder="例文の和訳（任意・日本語）"
+                      value={wordDraft.exampleJa ?? ""}
+                      maxLength={300}
+                      onChange={(e) =>
+                        setWordDraft({
+                          ...wordDraft,
+                          exampleJa: e.target.value,
+                        })
                       }
                     />
                     {/* Issue #191: 読み（任意）。未入力ならカード裏に読みを出さない。 */}

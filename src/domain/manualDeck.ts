@@ -55,6 +55,11 @@ export interface ManualWordInput {
   term: string;
   meaning: string;
   example?: string;
+  /**
+   * Issue #383: 例文の和訳（任意）。未入力ならカードには英語の例文だけが出る。
+   * 手動追加の語だけ和訳が無く「意味の確認に戻る」状態をやめるための欄。
+   */
+  exampleJa?: string;
   /** Issue #191: カタカナ読み（任意）。未入力ならカード裏に読みを出さない。 */
   reading?: string;
   /** Issue #191: 品詞（任意）。未入力ならバッジを出さない。 */
@@ -82,6 +87,12 @@ const BAD_LINE_REASON = "語を入力してください（意味は後からで�
 const KATAKANA_RE = /^[\u30a1-\u30fa\u30fc\u3005\u30fb\s]+$/;
 
 /**
+ * Issue #383: 例文の和訳らしいか（かな・漢字を含む）。
+ * 品詞名（動詞など）は先に partOfSpeechFromInput が拾うのでここへは来ない。
+ */
+const JAPANESE_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/;
+
+/**
  * Issue #251: ヘルプに出す記入例。以前はタブ区切りの文字列を <code> に
  * 出していたが、HTML ではタブが空白に潰れるため、画面上の例をコピペすると
  * スペース区切りになり必ず弾かれた。そのまま貼って通るカンマ区切りを
@@ -92,9 +103,10 @@ export const MANUAL_WORDS_EXAMPLE =
 
 /**
  * 貼り付けテキストを行単位で解釈する。
- * 1行1語。[語]\t[意味]\t[例文(任意)]\t[読み(任意)]\t[品詞(任意)]、
- * またはカンマ区切りで [語],[意味],[例文(任意)…],[読み],[品詞]。
+ * 1行1語。[語]\t[意味]\t[例文(任意)]\t[読み(任意)]\t[品詞(任意)]\t[例文の和訳(任意)]、
+ * またはカンマ区切りで [語],[意味],[例文(任意)…],[読み],[品詞],[例文の和訳]。
  * 空行と `#` 始まりの行（コメント）は無視する。崩れた行は行番号付きで弾く。
+ * Issue #383: かな・漢字を含む列は例文の和訳として拾う（例文は英語のまま）。
  */
 export function parseManualWords(text: string): ManualParseResult {
   const lines = text.split(/\r?\n/);
@@ -121,6 +133,7 @@ export function parseManualWords(text: string): ManualParseResult {
     const rest = fields.slice(2);
     const exampleParts: string[] = [];
     let reading: string | undefined;
+    let exampleJa: string | undefined;
     let partOfSpeech: Word["partOfSpeech"] | undefined;
 
     rest.forEach((field, idx) => {
@@ -129,6 +142,8 @@ export function parseManualWords(text: string): ManualParseResult {
         if (idx === 0) exampleParts.push(field);
         else if (idx === 1) reading = field;
         else if (idx === 2) partOfSpeech = partOfSpeechFromInput(field);
+        // Issue #383: タブ区切りの4つ目以降に和文があれば例文の和訳として拾う。
+        else if (!exampleJa && JAPANESE_RE.test(field)) exampleJa = field;
         else exampleParts.push(field);
         return;
       }
@@ -139,6 +154,12 @@ export function parseManualWords(text: string): ManualParseResult {
       }
       if (!reading && KATAKANA_RE.test(field)) {
         reading = field;
+        return;
+      }
+      // Issue #383: かな・漢字を含む列は（品詞・読みに該当しない限り）例文の和訳。
+      // 例文そのものは英語のままにして、和訳だけを足せるようにする。
+      if (!exampleJa && JAPANESE_RE.test(field)) {
+        exampleJa = field;
         return;
       }
       exampleParts.push(field);
@@ -156,6 +177,7 @@ export function parseManualWords(text: string): ManualParseResult {
       // Issue #333: 意味は任意。空なら「意味未設定」で保持し、後から編集で埋める。
       meaning: (meaning || MEANING_UNSET).slice(0, MAX_TEXT_LEN),
       ...(example ? { example: example.slice(0, MAX_TEXT_LEN) } : {}),
+      ...(exampleJa ? { exampleJa: exampleJa.slice(0, MAX_TEXT_LEN) } : {}),
       ...(reading ? { reading: reading.slice(0, MAX_TERM_LEN) } : {}),
       ...(partOfSpeech ? { partOfSpeech } : {}),
     });
@@ -193,7 +215,13 @@ function manualToWord(item: ManualWordInput, index: number): Word {
       (/[^\u0020-\u007e]/.test(item.term) ? item.term : "—"),
     meaning: item.meaning || MEANING_UNSET,
     ...(item.partOfSpeech ? { partOfSpeech: item.partOfSpeech } : {}),
-    examples: [{ en: item.example || item.term }],
+    // Issue #383: 例文の和訳が入っていればカード裏に併記する（無ければ英語だけ）。
+    examples: [
+      {
+        en: item.example || item.term,
+        ...(item.exampleJa?.trim() ? { ja: item.exampleJa.trim() } : {}),
+      },
+    ],
     tags: ["manual"],
   };
 }
@@ -316,6 +344,7 @@ export function editDeckWord(
   }
 
   const example = input.example?.trim();
+  const exampleJa = input.exampleJa?.trim();
   const updated: Word = {
     ...words[index],
     term,
@@ -324,7 +353,12 @@ export function editDeckWord(
       input.reading?.trim() ||
       (/[^\u0020-\u007e]/.test(term) ? term : "—"),
     meaning,
-    examples: [{ en: example || term }],
+    examples: [
+      {
+        en: example || term,
+        ...(exampleJa ? { ja: exampleJa } : {}),
+      },
+    ],
     ...(input.partOfSpeech
       ? { partOfSpeech: input.partOfSpeech }
       : { partOfSpeech: words[index].partOfSpeech }),
