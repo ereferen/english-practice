@@ -1642,8 +1642,14 @@ describe("ConversationScreen (issue #343 日本語のまま送信)", () => {
     // 送信前に止まるので、日本語が相手に渡らない
     expect(requestLlmChatMock).not.toHaveBeenCalled();
 
-    // 英語の候補は入力欄に入るだけで、勝手に送らない
-    await user.click(screen.getByRole("button", { name: /こう言えます/ }));
+    // 英語の候補は入力欄に入るだけで、勝手に送らない。
+    // Issue #379: 「こう言えます」だと自分の文の英訳に見えるため、
+    // 定型文であることが分かる見出しに変えた。
+    const chip = screen.getByRole("button", {
+      name: /うまく言えないときの定型文/,
+    });
+    expect(chip.textContent).not.toContain("こう言えます");
+    await user.click(chip);
     expect(textbox.value).toContain("I'm not sure how to answer that.");
     expect(requestLlmChatMock).not.toHaveBeenCalled();
 
