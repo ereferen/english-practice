@@ -1763,12 +1763,12 @@ export default function ConversationScreen({
               setJapaneseDraft(null);
               inputRef.current?.focus();
             }}
-            title="クリックで入力欄に入力"
+            title="自分の文の英訳ではなく、話を降りたいときの定型文です（クリックで入力欄に入力）"
           >
             <span className={styles.hintChipArrow} aria-hidden="true">
               ↵
             </span>
-            こう言えます: I'm not sure how to answer that.
+            うまく言えないときの定型文: I'm not sure how to answer that.
           </button>
           <div className={styles.japaneseWarningActions}>
             <button
