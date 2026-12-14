@@ -2,9 +2,10 @@
 # ペルソナ巡回の証拠画像がリポジトリを太らせすぎないための検査（Issue #330）。
 # ADR は無し: 運用ルールは docs/personas/README.md に書く。
 #
-#   1. このブランチで「新しく追加した」画像が 1 枚 300KB を超えたらエラー
+#   1. このブランチで「新しく追加した」画像が 1 枚 250KB を超えたらエラー
 #      （履歴に積み上がると戻せないため。コミット済みの古い画像は WARN だけ）
-#   2. 1 巡回（日付ディレクトリ）あたり 5 枚超は警告（指摘の根拠になるものだけ残す）
+#   2. 1 巡回（日付ディレクトリ）あたり 2 枚超は、新規追加分があればエラー
+#      （既存分だけの超過は警告）。上限 250KB × 2 枚 × 月 4 巡回 = 2MB/月 を受入3の保証にする
 #
 # コミット済みの超過画像までエラーにしたい棚卸しでは --strict を付ける。
 #
@@ -12,8 +13,8 @@
 #   --base は「新規」を判定する基準（既定 origin/scaffold/adr-based）。
 set -euo pipefail
 
-MAX_KB=300
-MAX_PER_REPORT=5
+MAX_KB=250
+MAX_PER_REPORT=2
 BASE="origin/scaffold/adr-based"
 STRICT=0
 while [[ $# -gt 0 ]]; do
@@ -79,8 +80,19 @@ WARN=0
 for d in "$DIR"/*/; do
   name=$(basename "$d")
   [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
-  n=$(find "$d" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.webp' \) | wc -l)
-  if (( n > MAX_PER_REPORT )); then
+  mapfile -t REPORT_IMAGES < <(find "$d" -type f \( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.webp' \) | sort)
+  n=${#REPORT_IMAGES[@]}
+  (( n > MAX_PER_REPORT )) || continue
+  has_new=0
+  if (( ! STRICT )); then
+    for img in "${REPORT_IMAGES[@]}"; do
+      if is_new "$img"; then has_new=1; break; fi
+    done
+  fi
+  if (( STRICT || has_new )); then
+    echo "PERSONA_ASSETS_FAIL: $name に画像 $n 枚（上限は $MAX_PER_REPORT 枚/巡回。指摘の根拠になるものだけ残してください）" >&2
+    FAIL=1
+  else
     echo "PERSONA_ASSETS_WARN: $name に画像 $n 枚（目安は $MAX_PER_REPORT 枚まで）" >&2
     WARN=1
   fi
