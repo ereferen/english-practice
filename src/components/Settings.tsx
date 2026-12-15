@@ -11,6 +11,12 @@ import {
   providersFromSettings,
 } from "../domain/llm";
 import { runConnectionTest } from "../domain/connectionTest";
+import {
+  LLM_PRESETS,
+  LLM_PRESETS_SOURCE,
+  presetById,
+  presetFields,
+} from "../domain/llmPresets";
 import ConfirmDialog from "./ConfirmDialog";
 import styles from "./Settings.module.css";
 
@@ -188,6 +194,42 @@ export default function Settings({
   const [testResult, setTestResult] = useState<
     Record<"primary" | "fallback", string | null>
   >({ primary: null, fallback: null });
+
+  // 無料APIプリセット: 選んだら保存して即座に接続テストまで走らせる。
+  const applyPreset = async (id: string) => {
+    const preset = presetById(id);
+    if (!preset) return;
+    const fields = presetFields(preset);
+    await save({ ...fields, llmVerifiedEndpoint: "" });
+    setSettings((prev) => ({ ...prev, ...fields, llmVerifiedEndpoint: "" }));
+    setTesting("primary");
+    setTestResult((prev) => ({ ...prev, primary: null }));
+    const result = await runConnectionTest({
+      id: "primary",
+      label: "プライマリ",
+      apiEndpoint: fields.llmApiEndpoint,
+      model: fields.llmModel,
+      apiKey: fields.llmApiKey,
+    });
+    setTesting(null);
+    const secs = (result.latencyMs / 1000).toFixed(1);
+    if (result.ok) {
+      setTestResult((prev) => ({
+        ...prev,
+        primary: `✅ 接続OK（${preset.label}・model: ${fields.llmModel}、往復 ${secs}s）`,
+      }));
+      await storage.saveSettings({ llmVerifiedEndpoint: fields.llmApiEndpoint });
+      setSettings((prev) => ({
+        ...prev,
+        llmVerifiedEndpoint: fields.llmApiEndpoint,
+      }));
+    } else {
+      setTestResult((prev) => ({
+        ...prev,
+        primary: `❌ 接続テスト失敗: ${friendlyLlmError(result.error ?? "不明なエラー")}（${secs}s）`,
+      }));
+    }
+  };
 
   const handleTest = async (which: "primary" | "fallback") => {
     const validationError = validateProvider(which);
@@ -431,6 +473,31 @@ export default function Settings({
           >
             <strong>{llmStatus.label}</strong>
             <span className={styles.statusDetail}>{llmStatus.detail}</span>
+          </p>
+          <label>
+            無料APIプリセット
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) void applyPreset(e.target.value);
+              }}
+              className={styles.fieldSpaced}
+              data-testid="llm-preset-select"
+            >
+              <option value="">選択して自動設定＋接続テスト...</option>
+              {LLM_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label} — {p.note}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className={styles.hint}>
+            出典:{" "}
+            <a href={LLM_PRESETS_SOURCE} target="_blank" rel="noreferrer">
+              awesome-free-ai-apis
+            </a>
+            （無料枠は変わることがあります）
           </p>
           <label>
             API エンドポイント

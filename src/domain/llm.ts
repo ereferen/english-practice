@@ -306,7 +306,12 @@ async function completeOnce(
     });
     await assertOk(response);
     const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
+    const message = data?.choices?.[0]?.message;
+    let content = message?.content;
+    // 推論モデル（GPT-OSS 等）は content が null で reasoning だけ返すことがある。
+    // 形式上は OpenAI 互換なので、その場合は空文字として扱う（例外にしない）。
+    const reasoning = message?.reasoning_content ?? message?.reasoning;
+    if (content == null && typeof reasoning === "string") content = "";
     if (typeof content !== "string") {
       throw new Error("LLM API returned unexpected response format");
     }
@@ -518,7 +523,8 @@ export async function testLlmConnection(
     const content = await completeOnce(provider, {
       providers: [provider],
       messages: [{ role: "user", content: "ping" }],
-      maxTokens: 8,
+      // 推論モデルは reasoning でトークンを使うため 8 では content に届かない
+      maxTokens: 96,
       temperature: 0,
       timeoutMs,
     });
