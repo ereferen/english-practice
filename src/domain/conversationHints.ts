@@ -105,11 +105,16 @@ export async function requestReplyHints(opts: {
 }
 
 /**
- * 候補チップを押したときの入力欄の値。既に入力中なら後ろに足すだけ
+ * 候補チップを押したときの入力欄の値。英文の書きかけなら後ろに足すだけ
  * （学習者が書きかけの文を消さない）。送信はあくまで本人の操作。
+ * Issue #391: 日本語の書きかけは後ろに足さず置き換える（足すと送信時に
+ * 日本語ガードが再発火して送れなくなるため）。
  */
+const JAPANESE_RE = /[\u3040-\u30ff\u4e00-\u9faf]/;
+
 export function applyHint(current: string, hint: string): string {
   const base = current.trim();
   if (!base) return hint;
+  if (JAPANESE_RE.test(base) && !JAPANESE_RE.test(hint)) return hint;
   return `${base} ${hint}`;
 }
