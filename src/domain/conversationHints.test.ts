@@ -82,6 +82,15 @@ describe("applyHint (#234)", () => {
   it("書きかけの文は消さず後ろに足す", () => {
     expect(applyHint("I think", "it is fun.")).toBe("I think it is fun.");
   });
+
+  it("日本語の書きかけには後ろに足さず置き換える (#391)", () => {
+    expect(
+      applyHint(
+        "今日は友達とゲームしてた。君は？",
+        "That sounds fun. How long have you been playing it?",
+      ),
+    ).toBe("That sounds fun. How long have you been playing it?");
+  });
 });
 
 describe("HintFormatError (#240)", () => {
