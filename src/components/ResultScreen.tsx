@@ -212,7 +212,7 @@ export default function ResultScreen({
     .filter((w): w is NonNullable<typeof w> => Boolean(w));
 
   return (
-    <div className="container wide">
+    <div className={`container wide ${styles.resultScreen}`}>
       <div
         className={`card result-summary motion-zoom-in ${styles.summaryCard}`}
       >

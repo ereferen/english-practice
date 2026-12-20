@@ -4,6 +4,15 @@
   text-align: center;
 }
 
+/* Issue #393: 左下固定の時間帯スライダー（幅 ~170px）が誤答カードの意味の
+   頭に重なった。1366px 未満のデスクトップでは左の余白が足りないので、
+   結果画面側で左パディングを確保して重ならないようにする。 */
+@media (min-width: 1024px) and (max-width: 1343.98px) {
+  :global(.container).resultScreen {
+    padding-left: 176px;
+  }
+}
+
 .actionButton {
   flex: 1;
 }

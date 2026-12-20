@@ -105,13 +105,15 @@
 /* HD-2D の時間帯スライダー（左下・バッジの上） */
 .skyPanel {
   position: fixed;
-  left: max(2vw, 16px);
+  /* Issue #393: 中央カラムに張り出して誤答カードの意味の頭を隠していたため、
+     左端に寄せて幅を詰め、1366px の余白（約 170px）に収める。 */
+  left: max(1vw, 10px);
   bottom: calc(max(2vh, 12px) + 40px);
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 6px;
+  padding: 6px 8px;
   border: 1px solid var(--color-border-gold-dim);
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-surface-raised) 88%, transparent);
@@ -127,13 +129,13 @@
 }
 
 .skyRange {
-  width: 110px;
+  width: 56px;
   accent-color: var(--color-border-gold, #e8c07a);
   cursor: pointer;
 }
 
 .skyValue {
-  min-width: 2.6em;
+  min-width: 2em;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
